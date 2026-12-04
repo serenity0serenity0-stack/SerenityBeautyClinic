@@ -10,9 +10,7 @@ import { motion } from 'framer-motion'
 import toast from 'react-hot-toast'
 import {
   UserPlus,
-  Eye,
   EyeOff,
-  RefreshCw,
   Pencil,
   Trash2,
   Check,
@@ -20,6 +18,13 @@ import {
   Users as UsersIcon,
   ShieldCheck,
   UserCog,
+  KeyRound,
+  Power,
+  ChevronDown,
+  ChevronUp,
+  Crown,
+  ShoppingCart,
+  Eye as EyeIcon,
 } from 'lucide-react'
 
 interface StaffUser {
@@ -64,6 +69,9 @@ export const Settings: React.FC = () => {
   const [visiblePasswordId, setVisiblePasswordId] = useState<string | null>(null)
   const [newPassword, setNewPassword] = useState('')
   const [userToDelete, setUserToDelete] = useState<StaffUser | null>(null)
+  const [userToDisable, setUserToDisable] = useState<StaffUser | null>(null)
+  const [showAddForm, setShowAddForm] = useState(false)
+  const [expandedPagesId, setExpandedPagesId] = useState<string | null>(null)
 
   const loadUsers = useCallback(async () => {
     setLoadingUsers(true)
@@ -79,10 +87,6 @@ export const Settings: React.FC = () => {
   useEffect(() => {
     if (isAdmin) loadUsers()
   }, [isAdmin, loadUsers])
-
-  const togglePermission = (key: string) => {
-    setPermissions(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]))
-  }
 
   const handleCreate = async () => {
     if (!email.trim()) return toast.error(t('settings.email_required'))
@@ -106,6 +110,7 @@ export const Settings: React.FC = () => {
     setPassword('')
     setNewRole('cashier')
     setPermissions(DEFAULT_CASHIER_PAGES)
+    setShowAddForm(false)
     loadUsers()
   }
 
@@ -159,6 +164,15 @@ export const Settings: React.FC = () => {
     loadUsers()
   }
 
+  const displayName = (u: StaffUser) => u.name || u.email
+
+  const roleBadge = (role: string) =>
+    role === 'admin'
+      ? { label: t('settings.role_admin_short'), cls: 'bg-purple-500/20 text-purple-300 border-purple-400/30' }
+      : role === 'viewer'
+        ? { label: t('settings.role_viewer'), cls: 'bg-sky-500/20 text-sky-300 border-sky-400/30' }
+        : { label: t('settings.role_cashier'), cls: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30' }
+
   // Minimal page for non-admin users who reach settings
   if (!isAdmin) {
     return (
@@ -181,111 +195,80 @@ export const Settings: React.FC = () => {
 
       {/* User Management */}
       <GlassCard animated={false} className="cursor-default">
-        <div className="flex items-center gap-3 mb-2">
+        <div className="flex items-center gap-3 mb-1">
           <ShieldCheck className="w-6 h-6 text-gold-400" />
           <h2 className="text-xl font-bold text-white">{t('settings.user_management')}</h2>
         </div>
-        <p className="text-gray-400 text-sm mb-6">{t('settings.user_management_desc')}</p>
+        <p className="text-gray-400 text-sm mb-5">{t('settings.accounts_intro')}</p>
 
-        {/* Add User Form */}
-        <div className="rounded-xl bg-white/5 border border-white/10 p-5 space-y-4">
-          <div className="flex items-center gap-2 text-gold-400 font-semibold">
-            <UserPlus size={18} />
-            <span>{t('settings.add_user')}</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-gray-300 text-sm mb-2">{t('settings.user_name')}</label>
-              <input
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder={t('settings.user_name')}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-gray-300 text-sm mb-2">{t('settings.user_email')}</label>
-              <input
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="user@example.com"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-gray-300 text-sm mb-2">{t('settings.user_password')}</label>
-              <input
-                type="text"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-gray-300 text-sm mb-2">{t('settings.role')}</label>
-              <select
-                value={newRole}
-                onChange={e => setNewRole(e.target.value as 'admin' | 'cashier' | 'viewer')}
-                className={`${inputClass} bg-slate-900`}
+        {/* Add account */}
+        {!showAddForm ? (
+          <button
+            onClick={() => setShowAddForm(true)}
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-hot-pink to-deep-pink text-white font-semibold text-base hover:opacity-90 transition"
+          >
+            <UserPlus size={20} />
+            {t('settings.add_new_account')}
+          </button>
+        ) : (
+          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 sm:p-5 space-y-5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-gold-400 font-bold text-lg">
+                <UserPlus size={20} />
+                <span>{t('settings.add_new_account')}</span>
+              </div>
+              <button
+                onClick={() => setShowAddForm(false)}
+                className="flex items-center gap-1 px-3 py-2 rounded-lg bg-white/5 text-gray-300 hover:bg-white/10 text-sm"
               >
-                <option value="cashier">{t('settings.role_cashier')}</option>
-                <option value="viewer">{t('settings.role_viewer')}</option>
-                <option value="admin">{t('settings.role_admin')}</option>
-              </select>
+                <X size={16} /> {t('common.cancel')}
+              </button>
             </div>
-          </div>
 
-          {(newRole === 'cashier' || newRole === 'viewer') && (
-            <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-              <p className="text-gray-300 text-sm mb-3 font-medium">{t('settings.permissions')}</p>
-              <p className="text-gray-500 text-xs mb-3">{t('settings.permissions_hint')}</p>
-              <div className="flex flex-wrap gap-2">
-                {(newRole === 'viewer' ? VIEWER_PAGE_KEYS : PAGE_KEYS).map(key => {
-                  const checked = permissions.includes(key)
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => togglePermission(key)}
-                      className={`px-3 py-1.5 rounded-lg border text-sm transition ${
-                        checked
-                          ? 'bg-gold-400/20 border-gold-400/50 text-gold-400'
-                          : 'border-white/10 text-gray-400 hover:border-white/20'
-                      }`}
-                    >
-                      {pageLabel(key, t)}
-                    </button>
-                  )
-                })}
+            <div>
+              <p className="text-white font-semibold mb-3">{t('settings.step_info')}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-300 text-sm mb-1.5">{t('settings.user_name')}</label>
+                  <input value={name} onChange={e => setName(e.target.value)} placeholder={t('settings.user_name')} className={inputClass} />
+                </div>
+                <div>
+                  <label className="block text-gray-300 text-sm mb-1.5">{t('settings.user_email')}</label>
+                  <input type="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} placeholder="user@example.com" className={inputClass} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-gray-300 text-sm mb-1.5">{t('settings.user_password')}</label>
+                  <input type="text" dir="ltr" value={password} onChange={e => setPassword(e.target.value)} placeholder={t('settings.password_hint')} className={inputClass} />
+                </div>
               </div>
             </div>
-          )}
 
-          {newRole === 'admin' && (
-            <p className="text-gray-400 text-sm flex items-center gap-2">
-              <UserCog size={16} className="text-gold-400" />
-              {t('settings.admin_full_access')}
-            </p>
-          )}
+            <RolePagesPicker
+              role={newRole}
+              pages={permissions}
+              onRoleChange={r => {
+                setNewRole(r)
+                if (r === 'viewer') setPermissions(prev => prev.filter(k => !VIEWER_BLOCKED_PAGES.includes(k)))
+              }}
+              onPagesChange={setPermissions}
+            />
 
-          <button
-            onClick={handleCreate}
-            disabled={creating}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-gradient-to-r from-hot-pink to-deep-pink text-white font-semibold hover:opacity-90 transition disabled:opacity-50"
-          >
-            <UserPlus size={18} />
-            {creating ? t('common.loading') : t('settings.add_user')}
-          </button>
-        </div>
+            <button
+              onClick={handleCreate}
+              disabled={creating}
+              className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-hot-pink to-deep-pink text-white font-semibold hover:opacity-90 transition disabled:opacity-50"
+            >
+              <Check size={20} />
+              {creating ? t('common.loading') : t('settings.create_account')}
+            </button>
+          </div>
+        )}
 
-        {/* Users List */}
-        <div className="mt-6">
+        {/* Accounts list */}
+        <div className="mt-8">
           <div className="flex items-center gap-2 text-gold-400 font-semibold mb-4">
             <UsersIcon size={18} />
-            <span>{t('settings.users_list')}</span>
+            <span>{t('settings.users_list')} ({users.length})</span>
           </div>
 
           <Skeleton
@@ -301,159 +284,164 @@ export const Settings: React.FC = () => {
           {users.length === 0 ? (
             <p className="text-gray-500 py-6 text-center">{t('settings.no_users')}</p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {users.map(u => {
                 const isSelf = u.auth_user_id === user?.id
+                const badge = roleBadge(u.role)
+                const pages = (u.permissions || []).filter(p => p !== 'all')
+                const pagesOpen = expandedPagesId === u.id
                 return (
                   <div
                     key={u.id}
-                    className={`rounded-xl border p-4 transition ${
-                      u.active ? 'border-white/10 bg-white/5' : 'border-white/5 bg-white/[0.02] opacity-60'
+                    className={`rounded-2xl border p-4 transition ${
+                      u.active ? 'border-white/10 bg-white/5' : 'border-red-400/20 bg-white/[0.02]'
                     }`}
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                      <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-hot-pink to-deep-pink flex items-center justify-center text-white font-bold shrink-0">
-                          {(u.name || u.email).charAt(0).toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-white font-semibold truncate">
-                            {u.name || u.email}
-                            {isSelf && <span className="text-xs text-gold-400 ms-2">(You)</span>}
-                          </p>
-                          <p className="text-gray-400 text-xs truncate">{u.email}</p>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                            <span
-                              className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
-                                u.role === 'admin'
-                                  ? 'bg-purple-500/20 text-purple-300 border border-purple-400/30'
-                                  : 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30'
-                              }`}
-                            >
-                              {u.role === 'admin' ? t('settings.role_admin') : u.role === 'viewer' ? t('settings.role_viewer') : t('settings.role_cashier')}
-                            </span>
-                            <span
-                              className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
-                                u.active
-                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                                  : 'bg-red-500/20 text-red-300 border border-red-400/30'
-                              }`}
-                            >
-                              {u.active ? t('common.active') : t('common.inactive')}
-                            </span>
-                            {u.role === 'admin' ? (
-                              <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-gray-400 border border-white/10">
-                                {t('settings.admin_full_access')}
-                              </span>
-                            ) : (
-                              (u.permissions || []).map(p => (
-                                <span
-                                  key={p}
-                                  className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-gray-300 border border-white/10"
-                                >
-                                  {pageLabel(p, t)}
-                                </span>
-                              ))
-                            )}
-                          </div>
-                        </div>
+                    {/* Who */}
+                    <div className="flex items-center gap-3">
+                      <div className={`w-12 h-12 rounded-full bg-gradient-to-br from-hot-pink to-deep-pink flex items-center justify-center text-white font-bold text-lg shrink-0 ${u.active ? '' : 'opacity-50'}`}>
+                        {displayName(u).charAt(0).toUpperCase()}
                       </div>
-
-                      <div className="flex items-center gap-1 sm:justify-end flex-wrap">
-                        {/* Password viewer */}
-                        <button
-                          onClick={() => setVisiblePasswordId(visiblePasswordId === u.id ? null : u.id)}
-                          title={t('settings.view_password')}
-                          className="p-2 hover:bg-white/10 rounded-lg transition text-gray-300"
-                        >
-                          {visiblePasswordId === u.id ? <EyeOff size={18} /> : <Eye size={18} />}
-                        </button>
-
-                        {/* Reset password */}
-                        <button
-                          onClick={() => {
-                            setResettingId(resettingId === u.id ? null : u.id)
-                            setNewPassword('')
-                          }}
-                          title={t('settings.reset_password')}
-                          className="p-2 hover:bg-white/10 rounded-lg transition text-gray-300"
-                        >
-                          <RefreshCw size={18} />
-                        </button>
-
-                        {/* Edit */}
-                        <button
-                          onClick={() => setEditingId(editingId === u.id ? null : u.id)}
-                          title={t('settings.edit_user')}
-                          className="p-2 hover:bg-white/10 rounded-lg transition text-gray-300"
-                        >
-                          <Pencil size={18} />
-                        </button>
-
-                        {/* Active toggle */}
-                        {!isSelf && (
-                          <button
-                            onClick={() => handleToggleActive(u)}
-                            className={`relative w-11 h-6 rounded-full transition ${
-                              u.active ? 'bg-emerald-500/60' : 'bg-gray-600/50'
+                      <div className="min-w-0 flex-1">
+                        <p className="text-white font-bold text-base truncate">
+                          {displayName(u)}
+                          {isSelf && <span className="text-xs text-gold-400 ms-2">({t('settings.you')})</span>}
+                        </p>
+                        {u.name && <p className="text-gray-400 text-xs truncate" dir="ltr" style={{ textAlign: 'start' }}>{u.email}</p>}
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                          <span className={`text-xs px-2.5 py-1 rounded-full font-semibold border ${badge.cls}`}>{badge.label}</span>
+                          <span
+                            className={`text-xs px-2.5 py-1 rounded-full font-semibold border ${
+                              u.active
+                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                                : 'bg-red-500/20 text-red-300 border-red-400/30'
                             }`}
-                            title={u.active ? t('common.inactive') : t('common.active')}
                           >
-                            <span
-                              className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition-all ${
-                                u.active ? 'end-0.5' : 'start-0.5'
-                              }`}
-                            />
-                          </button>
-                        )}
-
-                        {/* Delete */}
-                        {!isSelf && (
-                          <button
-                            onClick={() => handleDelete(u)}
-                            title={t('settings.delete_user')}
-                            className="p-2 hover:bg-red-500/20 rounded-lg transition text-red-400"
-                          >
-                            <Trash2 size={18} />
-                          </button>
-                        )}
+                            {u.active ? t('settings.state_active') : t('settings.state_disabled')}
+                          </span>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Visible password */}
-                    {visiblePasswordId === u.id && (
-                      <div className="mt-3 rounded-lg bg-black/20 border border-white/10 px-4 py-2 flex items-center justify-between">
-                        <span className="text-gray-300 text-sm">{t('settings.user_password')}:</span>
-                        <code className="text-gold-400 font-mono">{u.password || '—'}</code>
-                      </div>
-                    )}
+                    {/* Pages summary */}
+                    <div className="mt-3">
+                      {u.role === 'admin' ? (
+                        <p className="text-gray-400 text-sm">{t('settings.admin_full_access')}</p>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => setExpandedPagesId(pagesOpen ? null : u.id)}
+                            className="flex items-center gap-1.5 text-sm text-gray-300 hover:text-white"
+                          >
+                            {pagesOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                            {pages.length === 0
+                              ? t('settings.no_pages')
+                              : t('settings.pages_count', { count: pages.length })}
+                          </button>
+                          {pagesOpen && pages.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {pages.map(p => (
+                                <span key={p} className="text-xs px-2.5 py-1 rounded-full bg-white/5 text-gray-200 border border-white/10">
+                                  {pageLabel(p, t)}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
 
-                    {/* Reset password inline */}
+                    {/* Labeled actions */}
+                    <div className="mt-4 grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                      <button
+                        onClick={() => {
+                          setEditingId(editingId === u.id ? null : u.id)
+                          setResettingId(null)
+                        }}
+                        className="flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-medium transition"
+                      >
+                        <Pencil size={16} /> {t('settings.action_edit')}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setResettingId(resettingId === u.id ? null : u.id)
+                          setEditingId(null)
+                          setVisiblePasswordId(null)
+                          setNewPassword('')
+                        }}
+                        className="flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-medium transition"
+                      >
+                        <KeyRound size={16} /> {t('settings.action_password')}
+                      </button>
+                      {!isSelf && (
+                        <button
+                          onClick={() => (u.active ? setUserToDisable(u) : handleToggleActive(u))}
+                          className={`flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl text-sm font-medium transition ${
+                            u.active
+                              ? 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                              : 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                          }`}
+                        >
+                          <Power size={16} /> {u.active ? t('settings.action_disable') : t('settings.action_enable')}
+                        </button>
+                      )}
+                      {!isSelf && (
+                        <button
+                          onClick={() => handleDelete(u)}
+                          className="flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-red-500/15 text-red-300 hover:bg-red-500/25 text-sm font-medium transition"
+                        >
+                          <Trash2 size={16} /> {t('settings.action_delete')}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Password panel */}
                     {resettingId === u.id && (
-                      <div className="mt-3 rounded-lg bg-black/20 border border-white/10 p-3 flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={newPassword}
-                          onChange={e => setNewPassword(e.target.value)}
-                          placeholder={t('settings.new_password')}
-                          className={inputClass}
-                        />
-                        <button
-                          onClick={() => handleResetPassword(u)}
-                          className="p-2.5 rounded-lg bg-gold-400/20 text-gold-400 hover:bg-gold-400/30 transition"
-                        >
-                          <Check size={18} />
-                        </button>
-                        <button
-                          onClick={() => setResettingId(null)}
-                          className="p-2.5 rounded-lg bg-white/5 text-gray-400 hover:bg-white/10 transition"
-                        >
-                          <X size={18} />
-                        </button>
+                      <div className="mt-4 rounded-xl bg-black/20 border border-white/10 p-4 space-y-4">
+                        <div>
+                          <p className="text-gray-300 text-sm mb-2">{t('settings.current_password')}</p>
+                          <div className="flex items-center gap-2">
+                            <code className="flex-1 text-gold-400 font-mono bg-black/20 rounded-lg px-3 py-2.5 break-all" dir="ltr">
+                              {visiblePasswordId === u.id ? (u.password || '—') : '••••••••'}
+                            </code>
+                            <button
+                              onClick={() => setVisiblePasswordId(visiblePasswordId === u.id ? null : u.id)}
+                              className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm"
+                            >
+                              {visiblePasswordId === u.id ? <EyeOff size={16} /> : <EyeIcon size={16} />}
+                              {visiblePasswordId === u.id ? t('settings.hide_password') : t('settings.show_password')}
+                            </button>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-gray-300 text-sm mb-2">{t('settings.change_password')}</p>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={newPassword}
+                            onChange={e => setNewPassword(e.target.value)}
+                            placeholder={t('settings.new_password')}
+                            className={inputClass}
+                          />
+                          <div className="flex gap-2 mt-3">
+                            <button
+                              onClick={() => handleResetPassword(u)}
+                              className="flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-gold-400/20 text-gold-400 hover:bg-gold-400/30 font-semibold text-sm"
+                            >
+                              <Check size={16} /> {t('settings.save_password')}
+                            </button>
+                            <button
+                              onClick={() => { setResettingId(null); setVisiblePasswordId(null) }}
+                              className="min-h-[44px] px-5 rounded-xl bg-white/5 text-gray-300 hover:bg-white/10 text-sm"
+                            >
+                              {t('common.cancel')}
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     )}
 
-                    {/* Edit inline */}
+                    {/* Edit panel */}
                     {editingId === u.id && (
                       <EditUserRow u={u} onSave={saveEdit} onCancel={() => setEditingId(null)} />
                     )}
@@ -483,18 +471,130 @@ export const Settings: React.FC = () => {
         </div>
       </GlassCard>
 
-      {/* Delete User Confirmation */}
+      {/* Disable confirmation */}
+      <ConfirmDialog
+        isOpen={!!userToDisable}
+        onClose={() => setUserToDisable(null)}
+        onConfirm={() => {
+          if (userToDisable) handleToggleActive(userToDisable)
+          setUserToDisable(null)
+        }}
+        title={t('settings.confirm_disable_title')}
+        description={t('settings.confirm_disable_desc', { name: userToDisable ? displayName(userToDisable) : '' })}
+        confirmText={t('settings.action_disable')}
+        cancelText={t('common.cancel')}
+        variant="warning"
+      />
+
+      {/* Delete confirmation */}
       <ConfirmDialog
         isOpen={!!userToDelete}
         onClose={() => setUserToDelete(null)}
         onConfirm={handleConfirmDelete}
         title={t('settings.delete_user')}
-        description={t('settings.confirm_delete_user')}
-        confirmText={t('common.delete')}
+        description={t('settings.confirm_delete_named', { name: userToDelete ? displayName(userToDelete) : '' })}
+        confirmText={t('settings.action_delete')}
         cancelText={t('common.cancel')}
         variant="danger"
       />
     </div>
+  )
+}
+
+interface RolePagesPickerProps {
+  role: 'admin' | 'cashier' | 'viewer'
+  pages: string[]
+  onRoleChange: (role: 'admin' | 'cashier' | 'viewer') => void
+  onPagesChange: (pages: string[]) => void
+}
+
+/** Role cards + page checklist, used by both "add" and "edit". */
+const RolePagesPicker: React.FC<RolePagesPickerProps> = ({ role, pages, onRoleChange, onPagesChange }) => {
+  const { t } = useTranslation()
+  const available = (role === 'viewer' ? VIEWER_PAGE_KEYS : PAGE_KEYS) as readonly string[]
+  const roles: { key: 'cashier' | 'viewer' | 'admin'; icon: React.ReactNode; title: string; desc: string }[] = [
+    { key: 'cashier', icon: <ShoppingCart size={20} />, title: t('settings.role_cashier'), desc: t('settings.role_cashier_desc') },
+    { key: 'viewer', icon: <EyeIcon size={20} />, title: t('settings.role_viewer'), desc: t('settings.role_viewer_desc') },
+    { key: 'admin', icon: <Crown size={20} />, title: t('settings.role_admin_short'), desc: t('settings.role_admin_desc') },
+  ]
+  const toggle = (key: string) =>
+    onPagesChange(pages.includes(key) ? pages.filter(k => k !== key) : [...pages, key])
+  const allSelected = available.every(k => pages.includes(k))
+
+  return (
+    <>
+      <div>
+        <p className="text-white font-semibold mb-3">{t('settings.step_role')}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {roles.map(r => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => onRoleChange(r.key)}
+              className={`text-start rounded-xl border p-3 transition ${
+                role === r.key
+                  ? 'border-gold-400/60 bg-gold-400/10 text-white'
+                  : 'border-white/10 bg-white/5 text-gray-300 hover:border-white/25'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-semibold">
+                <span className={role === r.key ? 'text-gold-400' : 'text-gray-400'}>{r.icon}</span>
+                {r.title}
+                {role === r.key && <Check size={16} className="text-gold-400 ms-auto" />}
+              </div>
+              <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">{r.desc}</p>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {role === 'admin' ? (
+        <p className="text-gray-400 text-sm flex items-center gap-2">
+          <UserCog size={16} className="text-gold-400" />
+          {t('settings.admin_full_access')}
+        </p>
+      ) : (
+        <div>
+          <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
+            <p className="text-white font-semibold">{t('settings.step_pages')}</p>
+            <button
+              type="button"
+              onClick={() => onPagesChange(allSelected ? [] : [...available])}
+              className="text-sm px-3 py-1.5 rounded-lg bg-white/5 text-gold-400 hover:bg-white/10"
+            >
+              {allSelected ? t('settings.clear_all') : t('settings.select_all')}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {available.map(key => {
+              const checked = pages.includes(key)
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => toggle(key)}
+                  className={`flex items-center gap-2 min-h-[44px] px-3 rounded-xl border text-sm transition ${
+                    checked
+                      ? 'bg-gold-400/15 border-gold-400/50 text-white'
+                      : 'border-white/10 text-gray-400 hover:border-white/25'
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+                      checked ? 'bg-gold-400 border-gold-400 text-black' : 'border-white/30'
+                    }`}
+                  >
+                    {checked && <Check size={14} />}
+                  </span>
+                  {pageLabel(key, t)}
+                </button>
+              )
+            })}
+          </div>
+          {pages.length === 0 && <p className="text-amber-300/90 text-xs mt-2">{t('settings.no_pages_hint')}</p>}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -506,70 +606,39 @@ interface EditUserRowProps {
 
 const EditUserRow: React.FC<EditUserRowProps> = ({ u, onSave, onCancel }) => {
   const { t } = useTranslation()
-  const [editRole, setEditRole] = useState<string>(u.role)
+  const [editRole, setEditRole] = useState<'admin' | 'cashier' | 'viewer'>(
+    u.role === 'admin' ? 'admin' : u.role === 'viewer' ? 'viewer' : 'cashier',
+  )
   const [editName, setEditName] = useState<string>(u.name || '')
-  const [editPerms, setEditPerms] = useState<string[]>(u.permissions || [])
-
-  const toggle = (key: string) => {
-    setEditPerms(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]))
-  }
+  const [editPerms, setEditPerms] = useState<string[]>((u.permissions || []).filter(p => p !== 'all'))
 
   return (
-    <div className="mt-3 rounded-lg bg-black/20 border border-white/10 p-4 space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label className="block text-gray-300 text-xs mb-1">{t('settings.user_name')}</label>
-          <input value={editName} onChange={e => setEditName(e.target.value)} className={inputClass} />
-        </div>
-        <div>
-          <label className="block text-gray-300 text-xs mb-1">{t('settings.role')}</label>
-          <select
-            value={editRole}
-            onChange={e => setEditRole(e.target.value)}
-            className={`${inputClass} bg-slate-900`}
-          >
-            <option value="cashier">{t('settings.role_cashier')}</option>
-            <option value="viewer">{t('settings.role_viewer')}</option>
-            <option value="admin">{t('settings.role_admin')}</option>
-          </select>
-        </div>
+    <div className="mt-4 rounded-xl bg-black/20 border border-white/10 p-4 space-y-4">
+      <div>
+        <label className="block text-gray-300 text-sm mb-1.5">{t('settings.user_name')}</label>
+        <input value={editName} onChange={e => setEditName(e.target.value)} className={inputClass} />
       </div>
 
-      {(editRole === 'cashier' || editRole === 'viewer') && (
-        <div>
-          <p className="text-gray-300 text-xs mb-2">{t('settings.permissions')}</p>
-          <div className="flex flex-wrap gap-2">
-            {(editRole === 'viewer' ? VIEWER_PAGE_KEYS : PAGE_KEYS).map(key => {
-              const checked = editPerms.includes(key)
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => toggle(key)}
-                  className={`px-2.5 py-1 rounded-lg border text-xs transition ${
-                    checked
-                      ? 'bg-gold-400/20 border-gold-400/50 text-gold-400'
-                      : 'border-white/10 text-gray-400 hover:border-white/20'
-                  }`}
-                >
-                  {pageLabel(key, t)}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
+      <RolePagesPicker
+        role={editRole}
+        pages={editPerms}
+        onRoleChange={r => {
+          setEditRole(r)
+          if (r === 'viewer') setEditPerms(prev => prev.filter(k => !VIEWER_BLOCKED_PAGES.includes(k)))
+        }}
+        onPagesChange={setEditPerms}
+      />
 
       <div className="flex items-center gap-2">
         <button
           onClick={() => onSave(u, editRole, editName, editPerms)}
-          className="px-4 py-2 rounded-lg bg-gold-400/20 text-gold-400 hover:bg-gold-400/30 transition text-sm font-semibold"
+          className="flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-gold-400/20 text-gold-400 hover:bg-gold-400/30 transition text-sm font-semibold"
         >
-          {t('common.save')}
+          <Check size={16} /> {t('common.save')}
         </button>
         <button
           onClick={onCancel}
-          className="px-4 py-2 rounded-lg bg-white/5 text-gray-400 hover:bg-white/10 transition text-sm"
+          className="min-h-[44px] px-5 rounded-xl bg-white/5 text-gray-300 hover:bg-white/10 transition text-sm"
         >
           {t('common.cancel')}
         </button>
