@@ -1,60 +1,73 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Modal } from '../components/ui/Modal'
 import { ReceiptTemplate } from '../components/receipt/ReceiptTemplate'
-import { X, Search, Trash2, Printer, Check, ChevronUp, ChevronDown } from 'lucide-react'
-import { useClients } from '../db/hooks/useClients'
+import {
+  X, Search, Trash2, Printer, Check, ChevronUp, ChevronDown,
+  Plus, Minus, AlertTriangle, Boxes,
+} from 'lucide-react'
 import { useServices } from '../db/hooks/useServices'
-import { useTransactions } from '../db/hooks/useTransactions'
-import { useVisitLogs } from '../db/hooks/useVisitLogs'
 import { useServiceVariants } from '../db/hooks/useServiceVariants'
 import { useBarbers } from '../db/hooks/useBarbers'
-import { useBookings } from '../db/hooks/useBookings'
+import { useSales } from '../db/hooks/useSales'
+import { useBalanceData } from '../db/hooks/useBalanceData'
+import { useQueryClient } from '@tanstack/react-query'
+import { supabase } from '../db/supabase'
 import { checkSubscriptionStatus } from '../utils/subscriptionChecker'
 import { appEmitter } from '../utils/eventEmitter'
 import { getEgyptDateString, getEgyptTimeString } from '../utils/egyptTime'
+import type { ClientBalanceSummary } from '../db/supabase'
 import toast from 'react-hot-toast'
 import { useAuth } from '../hooks/useAuth'
+import { Skeleton, PosServiceRowSkeleton } from '../components/skeletons'
 
 // ✅ Normalize search input - fix Arabic keyboard/IME issues
 const normalizeSearchInput = (value: string): string => {
   if (!value) return ''
-  
-  // Map Arabic numerals to English
+
   const arabicToEnglish: Record<string, string> = {
     '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
     '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
   }
-  
+
   let normalized = value
-  
-  // Convert Arabic numerals to English
   for (const [arabic, english] of Object.entries(arabicToEnglish)) {
     normalized = normalized.replace(new RegExp(arabic, 'g'), english)
   }
-  
-  // Remove any control characters or encoding issues
-  // Keep only letters, numbers, and common symbols (+ - space)
   normalized = normalized.replace(/[^\u0621-\u064Ea-zA-Z0-9\s\-+]/g, '')
-  
-  return normalized.trim()
+
+  return normalized
 }
 
 interface CartItem {
-  id: string
+  key: string
+  service_id: string
+  variant_id?: string | null
+  name: string
+  unit_price: number
+  quantity: number
+  service_type: string
+  unit_label?: string | null
+  package_quantity?: number | null
+  bonus_quantity?: number | null
+}
+
+interface ReceiptLine {
   name: string
   price: number
+  quantity: number
 }
 
 interface CompletedTransaction {
   transactionId: string
+  invoiceNo: number
   client_name: string
   client_phone: string
   barber_name?: string
-  barberPhone?: string
   date: string
   time: string
-  items: CartItem[]
+  items: ReceiptLine[]
   subtotal: number
   discount: number
   discount_type: 'percentage' | 'fixed'
@@ -62,144 +75,277 @@ interface CompletedTransaction {
   payment_method: string
 }
 
+const categoryLabels: Record<string, string> = {
+  hair: 'الشعر',
+  skincare: 'العناية بالبشرة',
+  body: 'الجسم',
+  nails: 'الأظافر',
+  makeup: 'المكياج',
+  packages: 'الاشتراكات والباقات',
+  pulses: 'نبضات (Pulses)',
+  sessions: 'الجلسات',
+}
+
+const MAX_CART_QTY = 9999
+const clampQty = (n: number) => Math.min(MAX_CART_QTY, Math.max(1, Math.floor(n) || 1))
+
+// Typable quantity: keeps its own draft string so the field can be cleared and
+// edited freely, and only syncs back from props when it is not focused.
+const CartQtyInput: React.FC<{ value: number; onCommit: (n: number) => void }> = ({
+  value,
+  onCommit,
+}) => {
+  const [text, setText] = useState(String(value))
+  const focusedRef = useRef(false)
+
+  useEffect(() => {
+    if (!focusedRef.current) setText(String(value))
+  }, [value])
+
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={MAX_CART_QTY}
+      step={1}
+      value={text}
+      onFocus={() => {
+        focusedRef.current = true
+      }}
+      onChange={(e) => {
+        const raw = e.target.value
+        setText(raw)
+        const n = Number(raw)
+        if (raw !== '' && Number.isFinite(n)) onCommit(n)
+      }}
+      onBlur={() => {
+        focusedRef.current = false
+        const committed = clampQty(Number(text))
+        setText(String(committed))
+        onCommit(committed)
+      }}
+      className="w-14 h-7 text-center bg-white/10 hover:bg-white/20 text-white font-bold text-sm rounded-lg focus:outline-none focus:ring-1 focus:ring-pink-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+    />
+  )
+}
+
 export const POS: React.FC = () => {
-  const { clients, updateClient } = useClients()
-  const { services } = useServices()
-  const { addTransaction } = useTransactions()
-  const { addVisitLog } = useVisitLogs()
-  const { getVariantsByServiceId } = useServiceVariants()
-  const { barbers } = useBarbers()
-  const { getTodayBookings, updateBooking } = useBookings()
   const { clinicId } = useAuth()
+  const queryClient = useQueryClient()
+  const { services, loading: servicesLoading } = useServices()
+  const { variantsByServiceId } = useServiceVariants()
+  const { barbers } = useBarbers()
+  const { completeSale } = useSales()
+  const { getBalanceSummaryByClient } = useBalanceData()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedClient, setSelectedClient] = useState<any>(null)
+  const [clientBalance, setClientBalance] = useState<ClientBalanceSummary[]>([])
   const [cart, setCart] = useState<CartItem[]>([])
-  const [discount, setDiscount] = useState(0)
-  const [discount_type, setdiscount_type] = useState<'percentage' | 'fixed'>('fixed')
-  const [allVariants, setAllVariants] = useState<{[key: string]: any[]}>({})
+  const [markDoneNow, setMarkDoneNow] = useState(true)
+  const allVariants = variantsByServiceId as { [key: string]: any[] }
   const [payment_method, setpayment_method] = useState('cash')
   const [showClientSearch, setShowClientSearch] = useState(false)
   const [isCheckingOut, setIsCheckingOut] = useState(false)
+  const checkoutLockRef = useRef(false)
   const [completedTransaction, setCompletedTransaction] = useState<CompletedTransaction | null>(null)
   const [showReceipt, setShowReceipt] = useState(false)
   const [selectedBarber, setSelectedBarber] = useState<any>(null)
   const [expandedServiceId, setExpandedServiceId] = useState<string | null>(null)
+  const [paperWidth, setPaperWidth] = useState<'80mm' | '58mm'>(
+    () => (localStorage.getItem('receiptPaperWidth') as '80mm' | '58mm') || '80mm'
+  )
+  const [searchResults, setSearchResults] = useState<any[]>([])
+  const [isSearching, setIsSearching] = useState(false)
   const receiptRef = useRef<HTMLDivElement>(null)
+  const printInProgress = useRef(false)
+  const searchRequestRef = useRef(0)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clientsCache = useRef<Map<string, any>>(new Map())
 
-  // Load variants
+  // Inject the thermal @page size so the print dialog matches the selected paper.
   useEffect(() => {
-    const loadAllVariants = async () => {
-      const variants: {[key: string]: any[]} = {}
-      for (const service of services) {
-        if (!service.id) continue
+    let el = document.getElementById('thermal-page-size') as HTMLStyleElement | null
+    if (!el) {
+      el = document.createElement('style')
+      el.id = 'thermal-page-size'
+      document.head.appendChild(el)
+    }
+    el.textContent = `@media print { @page { size: ${paperWidth} auto; margin: 0; } }`
+  }, [paperWidth])
+
+  // Server-side debounced client search with stale-request guard.
+  // Prefers the search_clients RPC; falls back to a plain PostgREST ILIKE
+  // query so search still works before/without the RPC migration.
+  const runSearch = useCallback(
+    async (query: string, requestId: number) => {
+      if (!clinicId) return
+      const normalized = normalizeSearchInput(query)
+      setIsSearching(true)
+
+      let rows: any[] | null = null
+
+      // Try the optimized RPC first (server-side, arabic-numeral aware).
+      try {
+        const { data, error } = await supabase.rpc('search_clients', {
+          p_clinic_id: clinicId,
+          p_query: normalized,
+        })
+        if (error) throw error
+        rows = (data || []) as any[]
+      } catch {
+        rows = null // fall back below
+      }
+
+      // Fallback: plain table query (name/phone ILIKE, clinic-isolated).
+      if (rows === null) {
         try {
-          const serviceVariants = await getVariantsByServiceId(service.id)
-          if (serviceVariants && serviceVariants.length > 0) {
-            variants[service.id] = serviceVariants
+          let qb = supabase
+            .from('clients')
+            .select('*')
+            .eq('clinic_id', clinicId)
+          if (normalized) {
+            qb = qb.or(`name.ilike.%${normalized}%,phone.ilike.%${normalized}%`)
           }
-        } catch (err) {
-          // No variants
+          const { data, error } = await qb.limit(20)
+          if (error) throw error
+          rows = (data || []) as any[]
+        } catch {
+          rows = []
         }
       }
-      setAllVariants(variants)
-    }
 
-    if (services.length > 0) {
-      loadAllVariants()
-    }
-  }, [services, getVariantsByServiceId])
+      if (requestId !== searchRequestRef.current) return // stale result ignored
+      rows.forEach((r: any) => clientsCache.current.set(r.id, r))
+      setSearchResults(rows)
+      setIsSearching(false)
+    },
+    [clinicId],
+  )
 
-  // ✅ Simple, accurate search logic
-  // Phone search is EXACT substring match
-  // Name search can include partial matches
-  const searchResults = (() => {
-    const normalized = normalizeSearchInput(searchQuery)
-    if (!normalized) return []
-    
-    const q = normalized.trim().toLowerCase()
-    const isNumeric = /^\d+$/.test(q)  // All digits = phone search only
-    
-    const filtered = clients.filter(client => {
-      if (isNumeric) {
-        // ✅ Phone search: exact substring match only
-        return client.phone?.toLowerCase().includes(q) || false
-      }
-      // ✅ Name/mixed search: fuzzy by name, exact by phone
-      return (
-        client.name?.toLowerCase().includes(q) ||
-        client.phone?.toLowerCase().includes(q)
-      )
+  // Cleanup debounce timer on unmount
+  useEffect(() => () => { if (debounceRef.current) clearTimeout(debounceRef.current) }, [])
+
+  const handleSearchChange = useCallback(
+    (raw: string) => {
+      const normalized = normalizeSearchInput(raw)
+      setSearchQuery(normalized)
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+      if (!normalized) { setSearchResults([]); return }
+      const rid = ++searchRequestRef.current
+      debounceRef.current = setTimeout(() => runSearch(normalized, rid), 280)
+    },
+    [runSearch],
+  )
+
+  // Load the selected client's balance so the cashier can warn about existing balances
+  useEffect(() => {
+    if (!selectedClient) {
+      setClientBalance([])
+      return
+    }
+    let cancelled = false
+    getBalanceSummaryByClient(selectedClient.id).then((rows) => {
+      if (!cancelled) setClientBalance(rows)
     })
-    
-    // Convert to Fuse result format for consistency with UI
-    return filtered.map(item => ({ item, score: 0 } as any))
-  })()
+    return () => { cancelled = true }
+  }, [selectedClient, getBalanceSummaryByClient])
 
-  const handleAddService = async (service: any) => {
-    const variants = allVariants[service.id]
-    const serviceName = service.nameAr || service.name || 'خدمة'
+  // Group services by category
+  const groupedServices = services.reduce<Record<string, typeof services>>((acc, s) => {
+    const key = s.category || 'other'
+    if (!acc[key]) acc[key] = []
+    acc[key].push(s)
+    return acc
+  }, {})
 
-    if (variants && variants.length > 0) {
-      // Show variant picker
-      const variantPrice = variants[0].price
-      addToCart(serviceName, variantPrice)
+  const balanceForVariant = (serviceId: string, variantId?: string | null) =>
+    clientBalance.find((b) => b.service_id === serviceId && (b.variant_id || null) === (variantId || null))
+
+  const addToCart = (service: any, variant?: any) => {
+    const name = variant
+      ? `${service.nameAr || service.name || 'خدمة'} - ${variant.name}`
+      : service.nameAr || service.name || 'خدمة'
+    const price = variant ? variant.price : service.price
+
+    setCart((prev) => {
+      const existing = prev.find((i) =>
+        i.service_id === service.id && (i.variant_id || null) === (variant?.id || null)
+      )
+      if (existing) {
+        return prev.map((i) =>
+          i.key === existing.key ? { ...i, quantity: i.quantity + 1 } : i
+        )
+      }
+      return [
+        ...prev,
+        {
+          key: Math.random().toString(36).slice(2),
+          service_id: service.id,
+          variant_id: variant?.id || null,
+          name,
+          unit_price: price,
+          quantity: 1,
+          service_type: variant?.service_type || service.service_type || 'regular',
+          unit_label: variant?.unit_label || service.unit_label || null,
+          package_quantity: variant?.package_quantity ?? service.package_quantity ?? null,
+          bonus_quantity: variant?.bonus_quantity ?? service.bonus_quantity ?? 0,
+        },
+      ]
+    })
+
+    const bal = balanceForVariant(service.id, variant?.id || null)
+    if (bal && bal.remaining > 0) {
+      toast(`⚠️ العميل لديه رصيد متبقي: ${bal.remaining} ${bal.unit_label || ''}`)
     } else {
-      // Add with default price
-      addToCart(serviceName, service.price)
+      toast.success('✅ تم اضافة الخدمة')
     }
   }
 
-  const handleAddVariant = (service: any, variant: any) => {
-    const variantName = variant.name || 'خدمة'
-    addToCart(`${service.nameAr} - ${variantName}`, variant.price)
+  const setQty = (key: string, value: number) => {
+    setCart((prev) => prev.map((i) => (i.key === key ? { ...i, quantity: clampQty(value) } : i)))
   }
 
-  const addToCart = (name: string, price: number) => {
-    setCart([...cart, { id: Math.random().toString(), name, price }])
-    toast.success('✅ تم اضافة الخدمة')
+  const changeQty = (key: string, delta: number) => {
+    setCart((prev) =>
+      prev.map((i) => (i.key === key ? { ...i, quantity: clampQty(i.quantity + delta) } : i))
+    )
   }
 
-  const removeFromCart = (idx: number) => {
-    setCart(cart.filter((_, i) => i !== idx))
-    toast.success('تم الحذف')
+  const removeFromCart = (key: string) => {
+    setCart((prev) => prev.filter((i) => i.key !== key))
   }
 
-  const calculateSubtotal = () => cart.reduce((sum, item) => sum + item.price, 0)
-  const calculateDiscount = () =>
-    discount_type === 'percentage'
-      ? (calculateSubtotal() * discount) / 100
-      : discount
-
-  const subtotal = calculateSubtotal()
-  const discountAmount = calculateDiscount()
-  const total = subtotal - discountAmount
+  const subtotal = cart.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)
+  const total = subtotal
 
   const handleCompleteSale = async () => {
-    if (!selectedClient) {
-      toast.error('اختر العميل أولاً')
-      return
-    }
+    if (checkoutLockRef.current) return
+    checkoutLockRef.current = true
+    setIsCheckingOut(true)
 
-    if (cart.length === 0) {
-      toast.error('السلة فارغة')
-      return
-    }
-
-    // Check subscription status before allowing transaction
     try {
+      if (!selectedClient) {
+        toast.error('اختر العميل أولاً')
+        return
+      }
+      if (cart.length === 0) {
+        toast.error('السلة فارغة')
+        return
+      }
+
       const subStatus = await checkSubscriptionStatus(clinicId || '')
       if (!subStatus.isActive) {
         const messages: Record<string, string> = {
-          'inactive': 'اشتراكك غير نشط. يرجى تفعيل الاشتراك',
-          'suspended': 'تم إيقاف اشتراكك. يرجى التواصل مع الدعم',
-          'expired': 'انتهى صلاحية اشتراكك. يرجى تجديد الاشتراك',
+          inactive: 'اشتراكك غير نشط. يرجى تفعيل الاشتراك',
+          suspended: 'تم إيقاف اشتراكك. يرجى التواصل مع الدعم',
+          expired: 'انتهى صلاحية اشتراكك. يرجى تجديد الاشتراك',
         }
         toast.error(messages[subStatus.status] || 'اشتراكك غير صالح')
         return
       }
-    } catch (err) {
-      console.error('Error checking subscription:', err)
+    } catch {
       toast.error('فشل التحقق من صلاحية الاشتراك')
       return
     }
@@ -209,78 +355,59 @@ export const POS: React.FC = () => {
       const dateStr = getEgyptDateString()
       const timeStr = getEgyptTimeString()
 
-      // Create transaction
-      const newTransaction = await addTransaction({
+      const result = await completeSale({
         client_id: selectedClient.id,
-        client_name: selectedClient.name,
-        client_phone: selectedClient.phone,
-        visit_number: (selectedClient.total_visits || 0) + 1,
-        date: dateStr,
-        time: timeStr,
-        items: cart,
-        subtotal,
-        discount: discountAmount,
-        discount_type,
-        total,
+        items: cart.map((i) => ({
+          service_id: i.service_id,
+          quantity: i.quantity,
+          variant_id: i.variant_id,
+        })),
         payment_method: payment_method as 'cash' | 'card' | 'wallet',
-        barber_id: selectedBarber?.id || undefined,
+        barber_id: selectedBarber?.id || null,
+        notes: '',
+        markDone: markDoneNow,
       })
 
-      const transactionId = newTransaction?.id || 'unknown'
+      if (!result) throw new Error('فشلت عملية البيع')
 
-      // Update client
-      await updateClient(selectedClient.id, {
-        total_visits: (selectedClient.total_visits || 0) + 1,
-        total_spent: (selectedClient.total_spent || 0) + total,
-        last_visit: dateStr,
-      })
+      const transactionId = result.transaction_id
+      const invoiceNo = result.invoice_no
 
-      // Create visit log
-      await addVisitLog({
-        client_id: selectedClient.id,
-        visitDate: dateStr,
-        visitTime: timeStr,
-        servicesCount: cart.length,
-        total_spent: total,
-        notes: `${cart.length} services - ${payment_method}`,
-      })
-
-      // Auto-complete bookings: Update today's pending/ongoing bookings for this client to "completed"
-      try {
-        const todayBookings = getTodayBookings()
-        const clientBookingsToday = todayBookings.filter((b: any) => 
-          b.client_id === selectedClient.id && 
-          (b.status === 'pending' || b.status === 'ongoing')
-        )
-
-        // Update each booking to completed
-        for (const booking of clientBookingsToday) {
-          if (booking.id) {
-            await updateBooking(booking.id, { status: 'completed' })
-          }
-        }
-
-        if (clientBookingsToday.length > 0) {
-          console.log(`✅ تم تحديث ${clientBookingsToday.length} حجز إلى مكتمل`)
-        }
-      } catch (bookingErr) {
-        console.error('Error updating bookings:', bookingErr)
-        // Don't fail the transaction if booking update fails
+      // Update client (optimistic; server-side RPC also updates totals)
+      if (selectedClient.id && clinicId) {
+        await supabase
+          .from('clients')
+          .update({
+            total_visits: (selectedClient.total_visits || 0) + 1,
+            total_spent: (selectedClient.total_spent || 0) + total,
+            last_visit: dateStr,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', selectedClient.id)
+          .eq('clinic_id', clinicId)
       }
 
-      // Show receipt
       setCompletedTransaction({
         transactionId,
+        invoiceNo,
         client_name: selectedClient.name,
         client_phone: selectedClient.phone,
         barber_name: selectedBarber?.name || '',
-        barberPhone: selectedBarber?.phone || '',
         date: dateStr,
         time: timeStr,
-        items: cart,
+        items: cart.map((item) => ({
+          name:
+            item.service_type === 'package' && item.package_quantity
+              ? `${item.name} (باقة ${item.package_quantity}${item.unit_label || ''})`
+              : item.name,
+          price: item.unit_price,
+          quantity: item.quantity,
+          unitLabel: item.unit_label || '',
+          bonusQuantity: item.service_type === 'package' ? item.bonus_quantity || 0 : 0,
+        })),
         subtotal,
-        discount: discountAmount,
-        discount_type,
+        discount: 0,
+        discount_type: 'fixed',
         total,
         payment_method,
       })
@@ -289,85 +416,46 @@ export const POS: React.FC = () => {
 
       // Reset form
       setCart([])
-      setDiscount(0)
+      setMarkDoneNow(true)
       setSelectedClient(null)
+      setClientBalance([])
+      // Client totals changed — keep the useClients query cache fresh.
+      queryClient.invalidateQueries({ queryKey: ['clients', clinicId] })
       appEmitter.emit('transaction:created', { total, date: dateStr })
     } catch (err: any) {
       toast.error(err.message || 'حدث خطأ')
     } finally {
       setIsCheckingOut(false)
+      checkoutLockRef.current = false
     }
   }
 
   const handlePrint = () => {
-    if (receiptRef.current) {
-      const printWindow = window.open('', '', 'height=600,width=400,top=100,left=100')
-      if (printWindow) {
-        const receiptHTML = receiptRef.current.outerHTML
-        const printContent = `
-          <!DOCTYPE html>
-          <html dir="rtl" lang="ar">
-          <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>الإيصال</title>
-            <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
-            <style>
-              * { 
-                margin: 0; 
-                padding: 0; 
-                box-sizing: border-box; 
-              }
-              html, body { 
-                width: 80mm;
-                margin: 0;
-                padding: 0;
-              }
-              body { 
-                font-family: 'Cairo', 'Arial', monospace;
-                font-size: 12px;
-                line-height: 1.6;
-                direction: rtl;
-                text-align: right;
-                background: white;
-                color: black;
-              }
-              #receipt-container {
-                width: 80mm;
-                padding: 0;
-                margin: 0;
-                background: white;
-                font-family: 'Cairo', 'Arial', monospace;
-              }
-              @media print {
-                body > *:not(#receipt-container) { display: none !important; }
-                #receipt-container { 
-                  width: 80mm;
-                  font-family: 'Cairo', 'Arial', monospace;
-                  direction: rtl;
-                  margin: 0;
-                  padding: 10px;
-                }
-              }
-            </style>
-          </head>
-          <body>
-            ${receiptHTML}
-            <script>
-              window.print();
-            </script>
-          </body>
-          </html>
-        `
-        printWindow.document.open()
-        printWindow.document.write(printContent)
-        printWindow.document.close()
+    if (printInProgress.current) return
+    printInProgress.current = true
+
+    const release = () => { printInProgress.current = false }
+
+    window.addEventListener('afterprint', release, { once: true })
+    window.setTimeout(release, 5000)
+
+    const doPrint = () => {
+      try {
+        window.print()
+      } catch {
+        release()
       }
+    }
+
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(doPrint).catch(doPrint)
+    } else {
+      doPrint()
     }
   }
 
   return (
-    <div className="h-screen bg-gradient-to-br from-gray-900 via-black to-gray-900 overflow-hidden flex flex-col">
+    <div className="h-screen app-shell overflow-hidden flex flex-col">
       {/* Header */}
       <div className="glass-dark border-b border-white/10 px-4 py-3 md:px-6 md:py-4 flex items-center justify-between z-20">
         <div>
@@ -387,7 +475,7 @@ export const POS: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex-1 overflow-hidden flex flex-col md:flex-row gap-0 md:gap-4 p-0 md:p-4">
-        {/* Left: Services - Full width on mobile, 2/3 on desktop */}
+        {/* Left: Services */}
         <div className="flex-1 flex flex-col overflow-hidden md:rounded-lg md:border md:border-white/10 md:bg-white/5">
           {/* Client Selection Bar */}
           <div className="px-4 py-3 md:px-6 md:py-4 border-b border-white/10 flex-shrink-0">
@@ -395,19 +483,43 @@ export const POS: React.FC = () => {
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="flex items-center gap-3 p-3 bg-gradient-to-r from-gold-400/10 to-yellow-500/10 border border-pink-500/30 rounded-lg"
+                className="p-3 bg-gradient-to-r from-pink-400/10 to-sky-blue/10 border border-pink-500/30 rounded-lg"
               >
-                <div className="flex-1">
-                  <p className="text-white font-bold text-lg">{selectedClient.name}</p>
-                  <p className="text-xs text-gray-300">{selectedClient.phone}</p>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1">
+                    <p className="text-white font-bold text-lg">{selectedClient.name}</p>
+                    <p className="text-xs text-gray-300">{selectedClient.phone}</p>
+                  </div>
+                  <motion.button
+                    onClick={() => setSelectedClient(null)}
+                    whileHover={{ scale: 1.1 }}
+                    className="p-2 hover:bg-red-500/20 rounded-lg text-red-400 transition"
+                  >
+                    <X size={20} />
+                  </motion.button>
                 </div>
-                <motion.button
-                  onClick={() => setSelectedClient(null)}
-                  whileHover={{ scale: 1.1 }}
-                  className="p-2 hover:bg-red-500/20 rounded-lg text-red-400 transition"
-                >
-                  <X size={20} />
-                </motion.button>
+
+                {/* Existing balance warning strip */}
+                {clientBalance.filter((b) => b.remaining > 0 || (b.expired_quantity || 0) > 0).length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {clientBalance
+                      .filter((b) => b.remaining > 0 || (b.expired_quantity || 0) > 0)
+                      .map((b) => (
+                        <span
+                          key={`${b.service_id}-${b.variant_id || 'x'}`}
+                          className={`text-[11px] font-semibold rounded-full px-3 py-1 border ${
+                            b.remaining > 0
+                              ? 'bg-blue-500/10 border-blue-500/40 text-blue-300'
+                              : 'bg-red-500/10 border-red-500/40 text-red-300'
+                          }`}
+                        >
+                          {b.service_name}: {b.remaining} {b.unit_label || ''}
+                          {b.earliest_expiry ? ` ⏰ ${b.earliest_expiry}` : ''}
+                          {(b.expired_quantity || 0) > 0 && ` · ${b.expired_quantity} منتهي الصلاحية`}
+                        </span>
+                      ))}
+                  </div>
+                )}
               </motion.div>
             ) : (
               <motion.button
@@ -422,116 +534,217 @@ export const POS: React.FC = () => {
           </div>
 
           {/* Services Grid */}
-          <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-3">
-            <h2 className="text-lg font-bold text-white sticky top-0 bg-gradient-to-b from-black to-transparent">
+          <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
+            <h2 className="text-lg font-bold text-white sticky top-0 fade-top z-10">
               📋 الخدمات
             </h2>
-            
-            <div className="space-y-2">
-              <AnimatePresence mode="popLayout">
-                {services.map((service, idx) => {
-                  const serviceId = service.id || String(idx)
-                  const variants = (service.id && allVariants[service.id]) || []
-                  const isExpanded = expandedServiceId === serviceId
 
-                  return (
-                    <motion.div
-                      key={serviceId}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      transition={{ delay: idx * 0.02 }}
-                      className="group"
-                    >
-                      {/* Service Header - CLICKABLE DROPDOWN */}
-                      <button
-                        onClick={() =>
-                          setExpandedServiceId(isExpanded ? null : serviceId)
-                        }
-                        className="w-full flex items-center justify-between p-3 bg-gradient-to-r from-white/10 to-white/5 hover:from-white/15 hover:to-white/10 border border-white/20 hover:border-pink-500/40 rounded-lg transition group"
-                      >
-                        <div className="flex-1 text-right">
-                          <h3 className="text-white font-bold text-sm md:text-base group-hover:text-pink-400 transition">
-                            {service.nameAr}
-                          </h3>
-                          {variants.length > 0 && (
-                            <p className="text-xs text-pink-400 mt-1">
-                              📦 {variants.length} خيار متاح
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 mr-3">
-                          {isExpanded ? (
-                            <ChevronUp size={20} className="text-pink-400" />
-                          ) : (
-                            <ChevronDown size={20} className="text-gray-400" />
-                          )}
-                        </div>
-                      </button>
+            <Skeleton
+              loading={servicesLoading}
+              skeleton={
+                <div className="space-y-2">
+                  {[0, 1, 2, 3, 4, 5].map((row) => (
+                    <PosServiceRowSkeleton key={row} />
+                  ))}
+                </div>
+              }
+            >
+            <div className="space-y-6">
+            {Object.entries(groupedServices).map(([category, list]) => (
+              <div key={category}>
+                <h3 className="text-sm font-bold text-pink-400 mb-2 flex items-center gap-2">
+                  <span className="w-1 h-4 bg-pink-500 rounded-full inline-block" />
+                  {categoryLabels[category] || category}
+                </h3>
 
-                      {/* Expanded Variants List */}
-                      <AnimatePresence>
-                        {isExpanded && variants.length > 0 && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="space-y-1 mt-1 ml-2 border-l-2 border-pink-500/30 pl-2"
-                          >
-                            {variants.map((variant: any) => (
-                              <motion.button
-                                key={variant.id}
-                                initial={{ opacity: 0, x: -10 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                exit={{ opacity: 0, x: 10 }}
-                                onClick={() => handleAddVariant(service, variant)}
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.98 }}
-                                className="w-full flex items-center justify-between p-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-pink-500/30 rounded transition text-left"
-                              >
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-white text-sm truncate">{variant.name}</p>
-                                  <p className="text-xs text-gray-400">⏱️ {variant.duration || 30} دقيقة</p>
-                                </div>
-                                <p className="text-pink-400 font-bold text-sm ml-2 flex-shrink-0">
-                                  {variant.price} ج.م
-                                </p>
-                              </motion.button>
-                            ))}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                <div className="space-y-2">
+                  <AnimatePresence mode="popLayout">
+                    {list.map((service, idx) => {
+                      const serviceId = service.id || String(idx)
+                      const variants = (service.id && allVariants[service.id]) || []
+                    const isExpanded = expandedServiceId === serviceId
+                    const isPackage = service.service_type === 'package'
+                    const bal = variants.length > 0
+                      ? clientBalance.find((b) => b.service_id === service.id && b.remaining > 0)
+                      : clientBalance.find((b) => b.service_id === service.id && !b.variant_id && b.remaining > 0)
 
-                      {/* Add button for services without variants */}
-                      {variants.length === 0 && (
-                        <motion.button
-                          onClick={() => handleAddService(service)}
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.95 }}
-                          className="w-full p-2 mt-1 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-pink-500/30 rounded transition text-sm text-white"
+                      return (
+                        <motion.div
+                          key={serviceId}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                          transition={{ delay: idx * 0.02 }}
+                          className="group"
                         >
-                          أضف للسلة
-                        </motion.button>
-                      )}
-                    </motion.div>
-                  )
-                })}
-              </AnimatePresence>
+                          {/* Service header */}
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => {
+                              if (variants.length > 0) {
+                                setExpandedServiceId(isExpanded ? null : serviceId)
+                              } else {
+                                addToCart(service)
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                if (variants.length > 0) {
+                                  setExpandedServiceId(isExpanded ? null : serviceId)
+                                } else {
+                                  addToCart(service)
+                                }
+                              }
+                            }}
+                            className={
+                              'w-full p-3 rounded-lg border cursor-pointer transition ' +
+                              (isPackage
+                                ? 'bg-gradient-to-r from-purple-500/20 to-pink-500/10 border-purple-500/40 hover:border-purple-500/70'
+                                : 'bg-gradient-to-r from-white/10 to-white/5 border-white/20 hover:border-pink-500/40 hover:bg-white/10')
+                            }
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1 text-right">
+                                <div className="flex items-center gap-2">
+                                  {isPackage && <Boxes size={16} className="text-purple-400" />}
+                                  <h3 className="text-white font-bold text-sm md:text-base">
+                                    {service.nameAr}
+                                  </h3>
+                                </div>
+
+                                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                  {isPackage && service.package_quantity ? (
+                                    <span className="text-[10px] font-bold bg-purple-500/20 border border-purple-500/40 text-purple-300 rounded-full px-2 py-0.5">
+                                      {service.package_quantity} {service.unit_label || ''}
+                                      {(service.bonus_quantity || 0) > 0
+                                        ? ` + ${service.bonus_quantity} ${service.unit_label || ''} بونص`
+                                        : ''}
+                                    </span>
+                                  ) : null}
+                                  {isPackage && service.expiry_value && service.expiry_unit ? (
+                                    <span className="text-[10px] bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-full px-2 py-0.5">
+                                      ⏰ صالحة {service.expiry_value} {service.expiry_unit === 'days' ? 'يوم' : service.expiry_unit === 'weeks' ? 'أسبوع' : 'شهر'}
+                                    </span>
+                                  ) : null}
+                                  {variants.length > 0 && (
+                                    <span className="text-[10px] text-pink-400">
+                                      📦 {variants.length} خيار متاح
+                                    </span>
+                                  )}
+                                  {bal && bal.remaining > 0 && (
+                                    <span className="text-[10px] font-bold flex items-center gap-1 text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded-full px-2 py-0.5">
+                                      <AlertTriangle size={10} />
+                                      لديه رصيد: {bal.remaining} {bal.unit_label || ''}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 mr-3 text-left flex-shrink-0">
+                                {variants.length > 0 ? (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      setExpandedServiceId(isExpanded ? null : serviceId)
+                                    }}
+                                    className="p-2 hover:bg-white/10 rounded-lg transition flex-shrink-0"
+                                    aria-label="عرض الخيارات"
+                                  >
+                                    {isExpanded ? (
+                                      <ChevronUp size={20} className="text-pink-400" />
+                                    ) : (
+                                      <ChevronDown size={20} className="text-gray-400" />
+                                    )}
+                                  </button>
+                                ) : (
+                                  <motion.button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      addToCart(service)
+                                    }}
+                                    whileHover={{ scale: 1.05 }}
+                                    whileTap={{ scale: 0.95 }}
+                                    className="px-3 py-1.5 bg-pink-600 hover:bg-pink-500 text-white text-sm font-bold rounded-lg transition flex-shrink-0"
+                                  >
+                                    + أضف
+                                  </motion.button>
+                                )}
+                                {variants.length === 0 && (
+                                  <p className="text-pink-400 font-bold text-sm">{service.price} ج.م</p>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Expanded variant list */}
+                          <AnimatePresence>
+                            {isExpanded && variants.length > 0 && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                className="space-y-1 mt-1 ml-2 border-l-2 border-pink-500/30 pl-2"
+                              >
+                                {variants.map((variant: any) => (
+                                  <motion.button
+                                    key={variant.id}
+                                    initial={{ opacity: 0, x: -10 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: 10 }}
+                                    onClick={() => addToCart(service, variant)}
+                                    whileHover={{ scale: 1.02 }}
+                                    whileTap={{ scale: 0.98 }}
+                                    className="w-full flex items-center justify-between p-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-pink-500/30 rounded transition text-left"
+                                  >
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-white text-sm truncate">{variant.name}</p>
+                                      <p className="text-xs text-gray-400">⏱️ {variant.duration || 30} دقيقة</p>
+                                      {(variant.service_type === 'package' || variant.service_type == null && isPackage) && (variant.package_quantity || (isPackage && service.package_quantity)) ? (
+                                        <p className="text-[10px] text-purple-300 mt-0.5">
+                                          {variant.package_quantity ?? service.package_quantity} {variant.unit_label || service.unit_label || ''}
+                                          {((variant.bonus_quantity ?? service.bonus_quantity) || 0) > 0
+                                            ? ` + ${variant.bonus_quantity ?? service.bonus_quantity} بونص`
+                                            : ''}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                    <p className="text-pink-400 font-bold text-sm ml-2 flex-shrink-0">
+                                      {variant.price} ج.م
+                                    </p>
+                                  </motion.button>
+                                ))}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </motion.div>
+                      )
+                    })}
+                  </AnimatePresence>
+                </div>
+              </div>
+            ))}
+
+            {services.length === 0 && (
+              <p className="text-center text-gray-500 py-10">لا توجد خدمات - أضف الخدمات من صفحة الخدمات</p>
+            )}
             </div>
+            </Skeleton>
           </div>
         </div>
 
-        {/* Right: Cart & Checkout - Full width on mobile below services, sidebar on desktop */}
+        {/* Right: Cart & Checkout */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className="w-full md:w-96 flex flex-col bg-gradient-to-br from-white/10 to-white/5 border-t md:border-t-0 md:border border-white/10 rounded-t-2xl md:rounded-lg p-4 md:p-6 space-y-4 overflow-hidden"
         >
           {/* Cart Header */}
-          <div className="flex items-center justify-between sticky top-0 bg-gradient-to-b from-black to-transparent -mx-4 md:-mx-6 px-4 md:px-6 py-2">
+          <div className="flex items-center justify-between sticky top-0 fade-top -mx-4 md:-mx-6 px-4 md:px-6 py-2">
             <h2 className="text-lg md:text-xl font-bold text-white">🛒 السلة</h2>
             <span className="text-sm font-semibold bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 px-3 py-1 rounded-full">
-              {cart.length} عنصر
+              {cart.length} صنف
             </span>
           </div>
 
@@ -547,26 +760,54 @@ export const POS: React.FC = () => {
                   <p className="text-gray-500 text-center text-sm">السلة فارغة حالياً</p>
                 </motion.div>
               ) : (
-                cart.map((item, idx) => (
+                cart.map((item) => (
                   <motion.div
-                    key={idx}
+                    key={item.key}
                     initial={{ opacity: 0, x: 100 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -100 }}
-                    className="flex items-center justify-between p-3 bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 transition"
+                    className="p-3 bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 transition"
                   >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-white text-sm font-semibold truncate">{item.name}</p>
-                      <p className="text-pink-400 font-bold text-sm">{item.price} ج.م</p>
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-white text-sm font-semibold truncate">{item.name}</p>
+                        <p className="text-pink-400 font-bold text-sm">
+                          {item.unit_price} ج.م {item.quantity > 1 ? `× ${item.quantity}` : ''}
+                        </p>
+                      </div>
+                      <motion.button
+                        onClick={() => removeFromCart(item.key)}
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.9 }}
+                        className="p-2 hover:bg-red-500/20 rounded-lg text-red-400 transition flex-shrink-0"
+                      >
+                        <Trash2 size={18} />
+                      </motion.button>
                     </div>
-                    <motion.button
-                      onClick={() => removeFromCart(idx)}
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.9 }}
-                      className="p-2 hover:bg-red-500/20 rounded-lg text-red-400 transition flex-shrink-0"
-                    >
-                      <Trash2 size={18} />
-                    </motion.button>
+
+                    {/* Quantity stepper */}
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className="text-[10px] text-gray-400 ml-auto">الكمية</span>
+                      <motion.button
+                        onClick={() => changeQty(item.key, 1)}
+                        whileTap={{ scale: 0.9 }}
+                        className="w-7 h-7 flex items-center justify-center bg-pink-600/30 hover:bg-pink-600 text-white rounded-lg"
+                      >
+                        <Plus size={14} />
+                      </motion.button>
+                      <CartQtyInput
+                        value={item.quantity}
+                        onCommit={(n) => setQty(item.key, n)}
+                      />
+                      <motion.button
+                        onClick={() => changeQty(item.key, -1)}
+                        whileTap={{ scale: 0.9 }}
+                        disabled={item.quantity <= 1}
+                        className="w-7 h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-lg disabled:opacity-40"
+                      >
+                        <Minus size={14} />
+                      </motion.button>
+                    </div>
                   </motion.div>
                 ))
               )}
@@ -578,37 +819,45 @@ export const POS: React.FC = () => {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="space-y-3 border-t border-white/10 pt-4 sticky bottom-0 bg-gradient-to-t from-black to-transparent -mx-4 md:-mx-6 px-4 md:px-6 py-4"
+              className="space-y-3 border-t border-white/10 pt-4 sticky bottom-0 fade-bottom -mx-4 md:-mx-6 px-4 md:px-6 py-4"
             >
-              {/* Subtotal */}
-              <div className="flex justify-between text-gray-400 text-sm">
-                <span>قبل الخصم:</span>
-                <span className="font-semibold">{subtotal.toFixed(2)} ج.م</span>
-              </div>
-
-              {/* Discount */}
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  value={discount}
-                  onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
-                  placeholder="0"
-                  className="flex-1 px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm placeholder-gray-500"
-                />
-                <select
-                  value={discount_type}
-                  onChange={(e) => setdiscount_type(e.target.value as 'percentage' | 'fixed')}
-                  className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm"
-                >
-                  <option value="fixed">ج.م</option>
-                  <option value="percentage">%</option>
-                </select>
-              </div>
-
-              {/* Final Total */}
               <div className="flex justify-between pt-2 border-t border-white/10">
                 <span className="text-white font-bold">الإجمالي</span>
                 <span className="text-2xl font-bold text-pink-400">{total.toFixed(2)}</span>
+              </div>
+
+              {/* Service completion status */}
+              <div className="space-y-1.5">
+                <span className="text-xs text-gray-400">حالة الخدمة</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <motion.button
+                    onClick={() => setMarkDoneNow(true)}
+                    whileTap={{ scale: 0.97 }}
+                    className={`px-3 py-2.5 rounded-lg border text-sm font-semibold transition flex items-center justify-center gap-1.5 ${
+                      markDoneNow
+                        ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 text-white border-emerald-500/50'
+                        : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
+                    }`}
+                  >
+                    🛠️ تتم الآن
+                  </motion.button>
+                  <motion.button
+                    onClick={() => setMarkDoneNow(false)}
+                    whileTap={{ scale: 0.97 }}
+                    className={`px-3 py-2.5 rounded-lg border text-sm font-semibold transition flex items-center justify-center gap-1.5 ${
+                      !markDoneNow
+                        ? 'bg-gradient-to-r from-amber-600 to-amber-700 text-white border-amber-500/50'
+                        : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
+                    }`}
+                  >
+                    📅 لاحقاً للرصيد
+                  </motion.button>
+                </div>
+                {!markDoneNow && (
+                  <p className="text-[11px] text-amber-300/80 leading-relaxed">
+                    ستُحفظ الفاتورة غير مكتملة ويمكنك اعتمادها كمكتملة من صفحة العميل عند تنفيذ الخدمة
+                  </p>
+                )}
               </div>
 
               {/* Payment Method */}
@@ -622,30 +871,30 @@ export const POS: React.FC = () => {
                 <option value="wallet">📱 محفظة</option>
               </select>
 
-              {/* Staff Selection */}
+              {/* Doctor Selection */}
               <select
                 value={selectedBarber?.id || ''}
                 onChange={(e) => {
-                  const barber = barbers.find(b => b.id === e.target.value)
+                  const barber = barbers.find((b) => b.id === e.target.value)
                   setSelectedBarber(barber || null)
                 }}
                 className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white text-sm"
               >
-                <option value="">اختر الموظف (اختياري)</option>
-                {barbers.filter(b => b.active).map((barber) => (
+                <option value="">اختر الطبيب (اختياري)</option>
+                {barbers.filter((b) => b.active).map((barber) => (
                   <option key={barber.id} value={barber.id}>
-                    ✂️ {barber.name}
+                    {barber.name}
                   </option>
                 ))}
               </select>
 
-              {/* Checkout Button - Large and Prominent */}
+              {/* Checkout Button */}
               <motion.button
                 onClick={handleCompleteSale}
                 disabled={isCheckingOut || !selectedClient || cart.length === 0}
                 whileHover={!isCheckingOut && selectedClient ? { scale: 1.02, y: -2 } : {}}
                 whileTap={!isCheckingOut && selectedClient ? { scale: 0.98 } : {}}
-                className="w-full p-4 bg-gradient-to-r from-pink-400 to-rose-400 text-white font-bold text-base md:text-lg rounded-xl hover:shadow-2xl hover:shadow-pink-400/40 disabled:opacity-50 disabled:cursor-not-allowed transition transform"
+                className="w-full p-4 bg-gradient-to-r from-pink-600 to-pink-700 text-white font-bold text-base md:text-lg rounded-xl hover:shadow-2xl hover:shadow-pink-400/40 disabled:opacity-50 disabled:cursor-not-allowed transition transform"
               >
                 {isCheckingOut ? (
                   <span className="flex items-center justify-center gap-2">
@@ -682,13 +931,7 @@ export const POS: React.FC = () => {
               type="text"
               placeholder="ابحث باسم أو هاتف"
               value={searchQuery}
-              onChange={(e) => {
-                // ✅ Use currentTarget to get the actual DOM element value
-                const inputValue = e.currentTarget.value
-                // ✅ Normalize the input to handle keyboard/IME issues
-                const normalizedValue = normalizeSearchInput(inputValue)
-                setSearchQuery(normalizedValue)
-              }}
+              onChange={(e) => handleSearchChange(e.currentTarget.value)}
               autoFocus
               className="w-full pl-4 pr-10 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500"
             />
@@ -697,7 +940,7 @@ export const POS: React.FC = () => {
           <div className="space-y-2 max-h-80 overflow-y-auto">
             <AnimatePresence mode="popLayout">
               {searchResults.length > 0 ? (
-                searchResults.map(({ item }: any, idx: number) => (
+                searchResults.map((item: any, idx: number) => (
                   <motion.button
                     key={item.id}
                     initial={{ opacity: 0, x: 20 }}
@@ -715,24 +958,20 @@ export const POS: React.FC = () => {
                     <p className="text-white font-semibold">{item.name}</p>
                     <p className="text-xs text-gray-400">📞 {item.phone}</p>
                     <p className="text-xs text-pink-400 mt-1">
-                      {item.total_visits} زيارات • {item.total_spent?.toFixed(2)} ج.م
+                      {item.total_visits} زيارات • {(item.total_spent || 0).toFixed(2)} ج.م
                     </p>
                   </motion.button>
                 ))
+              ) : isSearching ? (
+                <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center text-gray-400 py-6">
+                  جاري البحث...
+                </motion.p>
               ) : searchQuery ? (
-                <motion.p
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="text-center text-gray-400 py-6"
-                >
+                <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center text-gray-400 py-6">
                   لم يتم العثور على عملاء
                 </motion.p>
               ) : (
-                <motion.p
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="text-center text-gray-400 py-6"
-                >
+                <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center text-gray-400 py-6">
                   ابدأ البحث...
                 </motion.p>
               )}
@@ -753,11 +992,33 @@ export const POS: React.FC = () => {
       >
         {completedTransaction && (
           <div className="space-y-4">
+            {/* Paper size selector */}
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-sm text-gray-400">حجم الورق:</span>
+              <div className="inline-flex rounded-lg border border-white/20 overflow-hidden">
+                {(['80mm', '58mm'] as const).map((w) => (
+                  <button
+                    key={w}
+                    onClick={() => {
+                      setPaperWidth(w)
+                      localStorage.setItem('receiptPaperWidth', w)
+                    }}
+                    className={`px-4 py-1.5 text-sm font-bold transition ${
+                      paperWidth === w ? 'bg-pink-500 text-white' : 'bg-white/5 text-gray-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Receipt Preview */}
             <div className="bg-white text-black p-6 rounded-lg shadow-xl overflow-auto max-h-96" style={{ fontFamily: "'Cairo', Arial, sans-serif", direction: 'rtl' }}>
               <ReceiptTemplate
                 ref={receiptRef}
                 transactionId={completedTransaction.transactionId}
+                invoiceNo={completedTransaction.invoiceNo}
                 client_name={completedTransaction.client_name}
                 client_phone={completedTransaction.client_phone}
                 barber_name={completedTransaction.barber_name}
@@ -769,12 +1030,12 @@ export const POS: React.FC = () => {
                 discount_type={completedTransaction.discount_type}
                 total={completedTransaction.total}
                 payment_method={completedTransaction.payment_method}
+                paperWidth={paperWidth}
               />
             </div>
 
             {/* Action Buttons */}
             <div className="space-y-3">
-              {/* Print Button - Large and Primary */}
               <motion.button
                 onClick={handlePrint}
                 whileHover={{ scale: 1.02 }}
@@ -785,7 +1046,6 @@ export const POS: React.FC = () => {
                 <span>طباعة الإيصال</span>
               </motion.button>
 
-              {/* New Transaction Button */}
               <motion.button
                 onClick={() => {
                   setShowReceipt(false)
@@ -802,11 +1062,38 @@ export const POS: React.FC = () => {
 
             {/* Info Text */}
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-center text-sm text-blue-900">
-              <p>تم حفظ الإيصال بنجاح في السجلات</p>
+              <p>
+                تم حفظ الإيصال بنجاح في السجلات
+                {completedTransaction.invoiceNo ? ` - رقم الفاتورة ${String(completedTransaction.invoiceNo)}` : ''}
+              </p>
             </div>
           </div>
         )}
       </Modal>
+
+      {/* Print-only receipt (portaled to <body>, hidden on screen, shown on print). */}
+      {completedTransaction &&
+        createPortal(
+          <div id="print-area" data-paper={paperWidth}>
+            <ReceiptTemplate
+              transactionId={completedTransaction.transactionId}
+              invoiceNo={completedTransaction.invoiceNo}
+              client_name={completedTransaction.client_name}
+              client_phone={completedTransaction.client_phone}
+              barber_name={completedTransaction.barber_name}
+              date={completedTransaction.date}
+              time={completedTransaction.time}
+              items={completedTransaction.items}
+              subtotal={completedTransaction.subtotal}
+              discount={completedTransaction.discount}
+              discount_type={completedTransaction.discount_type}
+              total={completedTransaction.total}
+              payment_method={completedTransaction.payment_method}
+              paperWidth={paperWidth}
+            />
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

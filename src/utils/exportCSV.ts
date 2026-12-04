@@ -1,4 +1,7 @@
+import { isReadOnly } from '@/lib/readOnly'
+
 export const exportToCSV = (data: any[], filename: string) => {
+  if (isReadOnly()) return
   if (data.length === 0) return
 
   // Get headers from the first object
@@ -34,6 +37,7 @@ export const exportToCSV = (data: any[], filename: string) => {
 }
 
 export const exportToJSON = (data: any, filename: string) => {
+  if (isReadOnly()) return
   const jsonContent = JSON.stringify(data, null, 2)
   const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' })
   const link = document.createElement('a')

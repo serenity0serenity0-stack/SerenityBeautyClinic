@@ -248,7 +248,7 @@ export const ShopBilling = () => {
               {t('shop.billing.subscription_end_date')}:{' '}
               {new Date(shopData.subscription_end_date).toLocaleDateString()}
               {daysLeft && daysLeft > 0 && (
-                <span className='ml-2 text-slate-400'>({daysLeft} {t('shop.billing.days_left')})</span>
+                <span className='ms-2 text-slate-400'>({daysLeft} {t('shop.billing.days_left')})</span>
               )}
             </p>
           )}
@@ -373,7 +373,7 @@ export const ShopBilling = () => {
                   labelStyle={{ color: '#fff' }}
                 />
                 <Legend wrapperStyle={{ color: 'rgba(255,255,255,0.7)' }} />
-                <Bar dataKey='usage' fill='#D4AF37' name={t('shop.billing.usage_this_month')} />
+                <Bar dataKey='usage' fill='#B794CE' name={t('shop.billing.usage_this_month')} />
               </BarChart>
             </ResponsiveContainer>
           </div>

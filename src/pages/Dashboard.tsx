@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import { GlassCard } from '../components/ui/GlassCard'
 import { AnimatedCounter } from '../components/ui/AnimatedCounter'
 import { Badge } from '../components/ui/Badge'
@@ -7,53 +8,44 @@ import { EgyptClock } from '../components/ui/EgyptClock'
 import { useTransactions } from '../db/hooks/useTransactions'
 import { useExpenses } from '../db/hooks/useExpenses'
 import { appEmitter } from '../utils/eventEmitter'
-import { getEgyptDateString } from '../utils/egyptTime'
+import { getEgyptDateString, getEgyptFormattedDateTime } from '../utils/egyptTime'
+import { useAuth } from '../hooks/useAuth'
 import { motion } from 'framer-motion'
 import { TrendingUp, TrendingDown, Users, DollarSign, RefreshCw } from 'lucide-react'
+import { Skeleton, KpiValueSkeleton, ListSkeleton } from '../components/skeletons'
 
 export const Dashboard: React.FC = () => {
   const { t } = useTranslation()
-  const { transactions, fetchTransactions, loading: transLoading } = useTransactions()
-  const { expenses, fetchExpenses } = useExpenses()
+  const { clinicId } = useAuth()
+  const queryClient = useQueryClient()
+  // Dashboard KPIs only need the current calendar month, not 90 days of data.
+  const monthStart = `${getEgyptDateString().slice(0, 7)}-01`
+  const { transactions, fetchTransactions, loading: transLoading } = useTransactions({ dateFrom: monthStart })
+  const { expenses, fetchExpenses, loading: expLoading } = useExpenses({ dateFrom: monthStart })
   const [todayRevenue, setTodayRevenue] = useState(0)
   const [todayExpenses, setTodayExpenses] = useState(0)
   const [todayClients, setTodayClients] = useState(0)
   const [monthlyClients, setMonthlyClients] = useState(0)
   const [isRefreshing, setIsRefreshing] = useState(false)
-  const [recentTransactions, setRecentTransactions] = useState<any[]>([])
   const [lastUpdated, setLastUpdated] = useState<string>('')
 
-  // Fetch data immediately on mount
-  useEffect(() => {
-    const loadInitialData = async () => {
-      console.log('Dashboard: Initial load started')
-      try {
-        await fetchTransactions()
-        await fetchExpenses()
-        console.log('Dashboard: Initial data loaded successfully')
-      } catch (err: any) {
-        console.error('Dashboard: Error loading initial data:', err)
-      }
-    }
+  // Derived from the query data instead of local state so the list can never
+  // lag one render behind the loading flag (which would flash an empty state).
+  const recentTransactions = useMemo(() => transactions.slice(0, 5), [transactions])
 
-    loadInitialData()
-  }, [])
+  // React Query auto-fetches on mount; no manual call needed.
 
-  // Listen for new transactions
+  // Listen for new transactions — invalidate the query so React Query dedupes
+  // and only refetches when a mounted consumer actually needs the data.
   useEffect(() => {
-    const handleNewTransaction = async () => {
-      console.log('Dashboard: New transaction event received, refreshing...')
+    const handleNewTransaction = () => {
+      console.log('Dashboard: New transaction event received, invalidating queries...')
       setIsRefreshing(true)
-      try {
-        await fetchTransactions()
-        await fetchExpenses()
-        setLastUpdated(new Date().toLocaleTimeString('en-US', { hour12: true }))
-        console.log('Dashboard: Data refreshed successfully')
-      } catch (err: any) {
-        console.error('Dashboard: Error refreshing data:', err)
-      } finally {
-        setIsRefreshing(false)
-      }
+      queryClient.invalidateQueries({ queryKey: ['transactions', clinicId] })
+      queryClient.invalidateQueries({ queryKey: ['expenses', clinicId] })
+      setLastUpdated(new Date().toLocaleTimeString('en-US', { hour12: true }))
+      console.log('Dashboard: Queries invalidated')
+      setIsRefreshing(false)
     }
 
     appEmitter.on('transaction:created', handleNewTransaction)
@@ -62,7 +54,7 @@ export const Dashboard: React.FC = () => {
     return () => {
       appEmitter.off('transaction:created', handleNewTransaction)
     }
-  }, [fetchTransactions, fetchExpenses])
+  }, [queryClient, clinicId])
 
   // Calculate all statistics whenever data changes
   useEffect(() => {
@@ -70,7 +62,6 @@ export const Dashboard: React.FC = () => {
       setTodayRevenue(0)
       setTodayClients(0)
       setMonthlyClients(0)
-      setRecentTransactions([])
       return
     }
 
@@ -93,7 +84,6 @@ export const Dashboard: React.FC = () => {
     setTodayRevenue(revenue)
     setTodayClients(todayClientIds.size)
     setMonthlyClients(monthlyClientIds.size)
-    setRecentTransactions([...transactions].slice(0, 5))
     
     console.log('Stats updated: Revenue:', revenue, 'Today Clients:', todayClientIds.size, 'Loading:', transLoading)
   }, [transactions, transLoading])
@@ -132,7 +122,7 @@ export const Dashboard: React.FC = () => {
 
   console.log('Dashboard render: transLoading=', transLoading, 'isRefreshing=', isRefreshing, 'loading=', loading)
 
-  const KPICard = ({ title, value, icon: Icon, suffix = '' }: any) => (
+  const KPICard = ({ title, value, icon: Icon, suffix = '', loading = false }: any) => (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
@@ -145,15 +135,9 @@ export const Dashboard: React.FC = () => {
           <div className="flex items-end justify-between">
             <div>
               <div className="text-2xl md:text-3xl font-bold text-gold-400">
-                {loading ? (
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 1, repeat: Infinity }}
-                    className="w-6 h-6 border-2 border-gold-400 border-t-transparent rounded-full"
-                  />
-                ) : (
+                <Skeleton loading={loading} skeleton={<KpiValueSkeleton />}>
                   <AnimatedCounter value={value} duration={1} suffix={suffix} />
-                )}
+                </Skeleton>
               </div>
             </div>
             <div className="p-2 md:p-3 bg-gold-400/10 rounded-lg">
@@ -180,6 +164,7 @@ export const Dashboard: React.FC = () => {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           className="flex items-center gap-1 md:gap-2 px-3 md:px-4 py-2 bg-gold-400/20 text-gold-400 border border-gold-400/20 rounded-lg hover:bg-gold-400/30 disabled:opacity-50 transition text-xs md:text-sm"
+          aria-label={t('common.refresh')}
         >
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
           <span className="hidden sm:inline">{t('common.refresh')}</span>
@@ -190,7 +175,7 @@ export const Dashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div className="text-xs text-gray-400">
           <span>{t('dashboard.transactions')}: {transactions?.length || 0} | {t('dashboard.expenses')}: {expenses?.length || 0}</span>
-          {lastUpdated && <span className="ml-2">{t('dashboard.last_updated')}: {lastUpdated}</span>}
+          {lastUpdated && <span className="ms-2">{t('dashboard.last_updated')}: {lastUpdated}</span>}
         </div>
         <EgyptClock locale="ar" />
       </div>
@@ -202,28 +187,33 @@ export const Dashboard: React.FC = () => {
           value={todayRevenue}
           icon={DollarSign}
           suffix=" ج.م"
+          loading={transLoading}
         />
         <KPICard
           title={t('dashboard.clients_today')}
           value={todayClients}
           icon={Users}
+          loading={transLoading}
         />
         <KPICard
           title={t('dashboard.clients_this_month')}
           value={monthlyClients}
           icon={Users}
+          loading={transLoading}
         />
         <KPICard
           title={t('dashboard.today_expenses')}
           value={todayExpenses}
           icon={TrendingDown}
           suffix=" ج.م"
+          loading={expLoading}
         />
         <KPICard
           title={t('dashboard.daily_net')}
           value={todayRevenue - todayExpenses}
           icon={TrendingUp}
           suffix=" ج.م"
+          loading={transLoading || expLoading}
         />
       </div>
 
@@ -235,7 +225,8 @@ export const Dashboard: React.FC = () => {
       >
         <GlassCard>
           <h2 className="text-lg md:text-xl font-bold text-white mb-4">{t('dashboard.last_transactions')}</h2>
-          <div className="space-y-2 md:space-y-3">
+          <Skeleton loading={transLoading} skeleton={<ListSkeleton rows={5} />}>
+            <div className="space-y-2 md:space-y-3">
             {recentTransactions && recentTransactions.length > 0 ? (
               recentTransactions.map((tx, idx) => (
                 <motion.div
@@ -250,7 +241,7 @@ export const Dashboard: React.FC = () => {
                       {tx.client_name || t('dashboard.unknown_client')}
                     </p>
                     <p className="text-xs md:text-xs text-gray-400">
-                      {tx.date} {tx.time}
+                      {tx.created_at ? getEgyptFormattedDateTime(new Date(tx.created_at)) : ''}
                     </p>
                   </div>
                   <Badge label={`${(tx.total || 0).toFixed(2)} ج.م`} variant="gold" />
@@ -259,7 +250,8 @@ export const Dashboard: React.FC = () => {
             ) : (
               <p className="text-center text-gray-400 py-6">{t('dashboard.no_transactions')}</p>
             )}
-          </div>
+            </div>
+          </Skeleton>
         </GlassCard>
       </motion.div>
     </div>

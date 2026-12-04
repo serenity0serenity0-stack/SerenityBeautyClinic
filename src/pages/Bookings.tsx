@@ -1,27 +1,38 @@
-import React, { useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { useBookings } from '../db/hooks/useBookings'
+import React, { useMemo } from 'react'
+import { useBookings, translateBookingError } from '../db/hooks/useBookings'
 import { useClients } from '../db/hooks/useClients'
+import { useGroupedBookings } from '../hooks/useGroupedBookings'
 import { useBarbers } from '../db/hooks/useBarbers'
-import { Booking } from '../db/supabase'
+import { useSettings } from '../db/hooks/useSettings'
+import { useWaitingList } from '../db/hooks/useWaitingList'
+import { Booking, Client } from '../db/supabase'
 import { getEgyptDateString } from '../utils/egyptTime'
-import { appEmitter } from '../utils/eventEmitter'
-import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Calendar,
+  buildBookingTime,
+  bookingDateOf,
+  bookingMinutesOf,
+  getBarberWorkingWindow,
+  isBarberOffOnDate,
+  generateSlots,
+  nextAvailableStart,
+  minutesToTime,
+} from '../utils/bookingAvailability'
+import { motion, AnimatePresence } from 'framer-motion'
+import { BookingDayGroup } from '../components/bookings/BookingDayGroup'
+import { BookingsToolbar } from '../components/bookings/BookingsToolbar'
+import { DateJumpStrip } from '../components/bookings/DateJumpStrip'
+import {
   Clock,
   Plus,
   X,
   Search,
-  Edit2,
-  Trash2,
   AlertCircle,
   CheckCircle2,
   Zap,
 } from 'lucide-react'
-import { formatDateEgypt, formatTimeEgypt } from '../utils/formatCurrency'
 import toast from 'react-hot-toast'
 import { QueueStatus } from '../components/ui/QueueStatus'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 
 interface NewBooking {
   searchQuery: string
@@ -44,24 +55,49 @@ interface TimeSlot {
   hasPendingBooking?: boolean     // True if a pending booking exists at this time
 }
 
+/** Parse "HH:MM" from an ISO time string into minutes of the day. */
+const timeToMinutes = (iso: string) => {
+  const t = iso.split('T')[1] || ''
+  const h = parseInt(t.substring(0, 2), 10)
+  const m = parseInt(t.substring(3, 5), 10)
+  return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m)
+}
+
 export const Bookings: React.FC = () => {
-  useTranslation()
-  const { loading, getTodayBookings, getUpcomingBookings, addBooking, updateBooking, deleteBooking } = useBookings()
-  const { clients } = useClients()
+  const { loading, bookings, getTodayBookings, getUpcomingBookings, getPreviousBookings, addBooking, updateBooking, deleteBooking } = useBookings()
+  const { searchClients } = useClients()
   const { barbers } = useBarbers()
-  const isMountedRef = React.useRef(true)
+  const { settings, updateSetting } = useSettings()
+  const { waiting, fetchWaitingList } = useWaitingList()
 
-  const [showModal, setShowModal] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [viewMode, setViewMode] = useState<'today' | 'upcoming'>('today')
-  const [searchResults, setSearchResults] = useState<typeof clients>([])
-  const [showSearchResults, setShowSearchResults] = useState(false)
-  const [previewInfo, setPreviewInfo] = useState<any>(null)
-  const [availableSlots, setAvailableSlots] = useState<TimeSlot[]>([])
-  const [workingHours, setWorkingHours] = useState({ start: 9, end: 20 }) // 9 AM to 8 PM
-  const [showWorkingHoursModal, setShowWorkingHoursModal] = useState(false)
+  const [showModal, setShowModal] = React.useState(false)
+  const [editingId, setEditingId] = React.useState<string | null>(null)
+  const [tab, setTab] = React.useState<'today' | 'upcoming' | 'previous'>('today')
+  const [search, setSearch] = React.useState('')
+  const [statusFilter, setStatusFilter] = React.useState('all')
+  const [staffFilter, setStaffFilter] = React.useState('all')
+  const [serviceFilter, setServiceFilter] = React.useState('all')
+  const [sortOrder, setSortOrder] = React.useState<'asc' | 'desc'>('asc')
+  const [selectedDate, setSelectedDate] = React.useState<string | null>(null)
+  const [openBookingId, setOpenBookingId] = React.useState<string | null>(null)
+  const [expandedDays, setExpandedDays] = React.useState<Set<string>>(new Set())
 
-  const [formData, setFormData] = useState<NewBooking>({
+  const [showWaitingList, setShowWaitingList] = React.useState(false)
+  const [searchResults, setSearchResults] = React.useState<Client[]>([])
+  const [showSearchResults, setShowSearchResults] = React.useState(false)
+  const [workingHours, setWorkingHours] = React.useState({ start: 9, end: 20 }) // 9 AM to 8 PM
+  const [showWorkingHoursModal, setShowWorkingHoursModal] = React.useState(false)
+  const [bookingToDelete, setBookingToDelete] = React.useState<Booking | null>(null)
+
+  // Load clinic-wide working hours from settings (fallback to defaults).
+  React.useEffect(() => {
+    const saved = settings['working_hours']
+    if (saved && typeof saved.start === 'number' && typeof saved.end === 'number') {
+      setWorkingHours({ start: saved.start, end: saved.end })
+    }
+  }, [settings])
+
+  const [formData, setFormData] = React.useState<NewBooking>({
     searchQuery: '',
     client_id: null,
     client_name: '',
@@ -73,133 +109,156 @@ export const Bookings: React.FC = () => {
     duration: 30,
   })
 
+  // Memoized derived data — computed once per bookings change, not on every render
   const todayBookings = getTodayBookings()
   const upcomingBookings = getUpcomingBookings()
+  const previousBookings = getPreviousBookings()
 
-  // Cleanup on unmount
-  React.useEffect(() => {
-    return () => {
-      isMountedRef.current = false
-    }
-  }, [])
+  /**
+   * Compute available/blocked time slots for a date + doctor.
+   * Uses the shared availability util: per-doctor working hours, days off,
+   * vacations, continuous duration-aware scheduling, and Cairo-local past guard.
+   */
+  const computeSlots = (date: string, selectedbarber_id?: string, duration = 30): TimeSlot[] => {
+    const barber = barbers?.find((b) => b.id === selectedbarber_id)
 
-  // حساب الأوقات المتاحة والمشغولة لموظف محدد (Memoized)
-  const calculateAvailableSlots = React.useCallback((date: string, selectedbarber_id?: string) => {
-    const slots: TimeSlot[] = []
-    const intervalMinutes = 30
-    const now = new Date()
-
-    // الحجوزات في هذا اليوم للموظف المحدد (فقط pending/ongoing)
-    const dayBookings = getTodayBookings().filter((b: any) => {
-      const isCorrectDate = new Date(b.booking_time).toLocaleDateString('en-CA') === date
-      const isCorrectBarber = !selectedbarber_id || b.barber_id === selectedbarber_id
-      // استبعد الحجوزات المكتملة والملغاة - لا تحجز الوقت
-      const isActive = b.status !== 'completed' && b.status !== 'cancelled'
-      return isCorrectDate && isCorrectBarber && isActive
+    // Per-doctor working window, falling back to the clinic-wide hours.
+    const workingWindow = getBarberWorkingWindow(barber, {
+      start: workingHours.start * 60,
+      end: workingHours.end * 60,
+      active: true,
     })
 
-    for (let hour = workingHours.start; hour < workingHours.end; hour++) {
-      for (let min = 0; min < 60; min += intervalMinutes) {
-        const timeStr = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+    // Doctor is off duty (day off / vacation) -> no slots.
+    if (isBarberOffOnDate(barber, date)) return []
 
-        // Check if time has already passed in real-time
-        const slotDateTime = new Date(`${date}T${timeStr}:00+02:00`)
-        const timeHasPassed = slotDateTime <= now
+    // When editing, the appointment being edited must not block its own slot.
+    const visibleBookings = editingId ? bookings.filter((b) => b.id !== editingId) : bookings
 
-        // تحقق من التضاربات باستخدام المنطق الصحيح
-        // إذا كان الحجز من 10:00-10:30، لا يمكن حجز أي وقت يتداخل
-        const slotStart = slotDateTime.getTime()
-        const slotEnd = slotStart + 30 * 60000 // 30 minute service duration
+    const slots = generateSlots({
+      date,
+      barberId: selectedbarber_id,
+      bookings: visibleBookings,
+      duration,
+      workingWindow,
+      skipPast: true,
+    })
 
-        const hasConflict = dayBookings.some((booking: any) => {
-          const bookingStart = new Date(booking.booking_time).getTime()
-          const bookingEnd = bookingStart + (booking.duration || 30) * 60000
+    // Pre-compute per-hour booking counts (UI badges) in one pass.
+    const hourCounts = new Map<number, number>()
+    const hourPending = new Set<number>()
+    for (const b of bookings) {
+      if (bookingDateOf(b.booking_time) !== date) continue
+      if (b.barber_id && selectedbarber_id && b.barber_id !== selectedbarber_id) continue
+      if (b.status === 'cancelled') continue
+      const hour = Math.floor(bookingMinutesOf(b.booking_time) / 60)
+      hourCounts.set(hour, (hourCounts.get(hour) || 0) + 1)
+      if (b.status !== 'completed') hourPending.add(hour)
+    }
 
-          // Check overlap: slot starts before booking ends AND slot ends after booking starts
-          const overlap = slotStart < bookingEnd && slotEnd > bookingStart
-          
-          if (overlap) {
-            console.log(
-              `[Conflict] Slot ${timeStr} conflicts with booking at ${new Date(bookingStart).toLocaleTimeString()}`
-            )
-          }
-          
-          return overlap
-        })
-
-        slots.push({
-          time: timeStr,
-          available: !hasConflict && !timeHasPassed,
-          reason: timeHasPassed ? 'الوقت عدا بالفعل' : (hasConflict ? 'محجوز بالفعل' : undefined),
-          bookingCount: dayBookings.filter((b: any) => {
-            const bHour = parseInt(b.booking_time.split('T')[1].substring(0, 2))
-            return bHour === hour
-          }).length,
-          hasCompletedBooking: !!dayBookings.find((b: any) => {
-            const bookingHour = parseInt(b.booking_time.split('T')[1].substring(0, 2))
-            return bookingHour === hour && b.status === 'completed'
-          }),
-          hasPendingBooking: !!dayBookings.find((b: any) => {
-            const bookingHour = parseInt(b.booking_time.split('T')[1].substring(0, 2))
-            return bookingHour === hour && b.status !== 'completed' && b.status !== 'cancelled'
-          }),
-        })
+    return slots.map((s) => {
+      const hour = parseInt(s.time.split(':')[0], 10)
+      return {
+        time: s.time,
+        available: s.available,
+        reason: s.reason,
+        bookingCount: hourCounts.get(hour) || 0,
+        hasCompletedBooking: false,
+        hasPendingBooking: hourPending.has(hour),
       }
-    }
+    })
+  }
 
-    return slots
-  }, [workingHours])
+  // Memoized slots for the currently selected doctor/date/duration
+  const availableSlots = useMemo<TimeSlot[]>(
+    () =>
+      formData.booking_date
+        ? computeSlots(formData.booking_date, formData.barber_id || undefined, formData.duration)
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      bookings,
+      barbers,
+      editingId,
+      formData.booking_date,
+      formData.barber_id,
+      formData.duration,
+      workingHours.start,
+      workingHours.end,
+    ]
+  )
 
-  // تحديث الأوقات عند تغيير التاريخ أو الموظف أو عند تحديث الحجوزات
+  // Keep the selected time valid when the duration/date/doctor changes the grid.
+  // Never touches the database — this only fixes the in-progress form.
+  // While editing an existing booking we keep its saved start time as-is.
   React.useEffect(() => {
-    if (!isMountedRef.current) return
-    if (formData.booking_date) {
-      const slots = calculateAvailableSlots(formData.booking_date, formData.barber_id || undefined)
-      if (isMountedRef.current) {
-        setAvailableSlots(slots)
-      }
+    if (editingId) return
+    if (!availableSlots.length) return
+    const current = availableSlots.find((s) => s.time === formData.booking_time && s.available)
+    if (current) return
+    const first = availableSlots.find((s) => s.available)
+    if (first) {
+      setFormData((prev) => ({ ...prev, booking_time: first.time }))
     }
-  }, [formData.booking_date, formData.barber_id, todayBookings])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availableSlots, editingId])
 
-  // تحديث معاينة الدور عند تغيير الوقت
-  React.useEffect(() => {
-    if (formData.booking_time) {
-      const dayBookings = getTodayBookings().filter(
-        (b: any) => new Date(b.booking_time).toLocaleDateString('en-CA') === formData.booking_date
-      )
-      const queue_number = (dayBookings.filter((b: any) => 
-        parseInt(b.booking_time.split('T')[1]) < parseInt(formData.booking_time)
-      ).length || 0) + 1
+  // Memoized booking preview info (queue, wait, start/end, next available)
+  const previewInfo = useMemo(() => {
+    if (!formData.booking_time || !formData.booking_date) return null
+    const duration =
+      Number.isFinite(formData.duration) && formData.duration >= 5 ? Math.floor(formData.duration) : 30
+    const startMinutes = timeToMinutes(formData.booking_time)
+    const endMinutes = startMinutes + duration
 
-      const totalWaitMinutes = dayBookings
-        .filter((b: any) => parseInt(b.booking_time.split('T')[1]) < parseInt(formData.booking_time))
-        .reduce((sum, b: any) => sum + (b.duration || 30), 0)
+    const barber = barbers?.find((b) => b.id === formData.barber_id)
+    const workingWindow = getBarberWorkingWindow(barber, {
+      start: workingHours.start * 60,
+      end: workingHours.end * 60,
+      active: true,
+    })
+    const visibleBookings = editingId ? bookings.filter((b) => b.id !== editingId) : bookings
 
-      setPreviewInfo({
-        queue_number,
-        estimatedWait: totalWaitMinutes,
-      })
+    const dayBookings = visibleBookings.filter(
+      (b: any) => bookingDateOf(b.booking_time) === formData.booking_date && b.status !== 'cancelled'
+    )
+    const before = dayBookings.filter(
+      (b: any) => bookingMinutesOf(b.booking_time) < startMinutes
+    )
+    const queue_number = before.length + 1
+    const totalWaitMinutes = before.reduce((sum, b: any) => sum + (b.duration || 30), 0)
+
+    const nextStart = nextAvailableStart({
+      date: formData.booking_date,
+      barberId: formData.barber_id || undefined,
+      bookings: visibleBookings,
+      duration,
+      workingWindow,
+      after: minutesToTime(endMinutes),
+    })
+
+    return {
+      queue_number,
+      estimatedWait: totalWaitMinutes,
+      duration,
+      startTime: formData.booking_time,
+      endTime: minutesToTime(endMinutes),
+      nextStart,
     }
-  }, [formData.booking_time, formData.booking_date])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    bookings,
+    barbers,
+    editingId,
+    formData.booking_time,
+    formData.booking_date,
+    formData.barber_id,
+    formData.duration,
+    workingHours.start,
+    workingHours.end,
+  ])
 
-  // Listen for real-time booking status changes and refresh slots
-  React.useEffect(() => {
-    const handleStatusChange = () => {
-      if (!isMountedRef.current) return
-      if (formData.booking_date) {
-        const slots = calculateAvailableSlots(formData.booking_date, formData.barber_id || undefined)
-        if (isMountedRef.current) {
-          setAvailableSlots(slots)
-        }
-      }
-    }
-    appEmitter.on('booking:statusChanged', handleStatusChange)
-    return () => {
-      appEmitter.off('booking:statusChanged', handleStatusChange)
-    }
-  }, [formData.booking_date, formData.barber_id, calculateAvailableSlots])
-
-  // اختيار ذكي - إيجاد أفضل موظف متاح
+  // اختيار ذكي - إيجاد أفضل طبيب متاح
   const findBestBarberOption = (date: string): { barber_id: string; barber_name: string; firstAvailableTime: string; earliestHour: number } | null => {
     if (!barbers || barbers.length === 0) return null
 
@@ -208,8 +267,8 @@ export const Bookings: React.FC = () => {
 
     barbers?.forEach((barber) => {
       if (!barber.id) return
-      
-      const slots = calculateAvailableSlots(date, barber.id)
+
+      const slots = computeSlots(date, barber.id, formData.duration)
       const firstAvailable = slots.find((s) => s.available)
 
       if (firstAvailable) {
@@ -229,26 +288,37 @@ export const Bookings: React.FC = () => {
     return bestOption
   }
 
-  // Search for clients
+  // Search for clients (server-side, debounced, with stale-request guard)
+  const searchRequestRef = React.useRef(0)
+  const searchDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
   const handleClientSearch = (query: string) => {
     setFormData({ ...formData, searchQuery: query })
 
     if (query.length < 2) {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
       setShowSearchResults(false)
       return
     }
 
-    const filtered = clients.filter(
-      (c) =>
-        c.name.toLowerCase().includes(query.toLowerCase()) ||
-        c.phone.includes(query)
-    )
-
-    setSearchResults(filtered)
-    setShowSearchResults(true)
+    const requestId = ++searchRequestRef.current
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+    searchDebounceRef.current = setTimeout(async () => {
+      try {
+        const results = await searchClients(query)
+        if (requestId !== searchRequestRef.current) return
+        setSearchResults(results || [])
+        setShowSearchResults(true)
+      } catch {
+        if (requestId === searchRequestRef.current) {
+          setSearchResults([])
+          setShowSearchResults(true)
+        }
+      }
+    }, 250)
   }
 
-  const selectClient = (client: typeof clients[0]) => {
+  const selectClient = (client: Client) => {
     setFormData({
       ...formData,
       searchQuery: '',
@@ -259,12 +329,26 @@ export const Bookings: React.FC = () => {
     setShowSearchResults(false)
   }
 
+  const resetForm = () => {
+    setFormData({
+      searchQuery: '',
+      client_id: null,
+      client_name: '',
+      client_phone: '',
+      barber_id: null,
+      service_type: '',
+      booking_date: getEgyptDateString(),
+      booking_time: '10:00',
+      duration: 30,
+    })
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    // Order: Staff → Client → Date/Time
+    // Order: Doctor → Client → Date/Time
     if (!formData.barber_id) {
-      toast.error('❌ الرجاء اختيار الموظف أولاً')
+      toast.error('❌ الرجاء اختيار الطبيب أولاً')
       return
     }
 
@@ -286,7 +370,7 @@ export const Bookings: React.FC = () => {
     // فحص صيغة التاريخ والوقت
     const dateRegex = /^\d{4}-\d{2}-\d{2}$/
     const timeRegex = /^\d{2}:\d{2}$/
-    
+
     if (!dateRegex.test(formData.booking_date)) {
       toast.error('❌ صيغة التاريخ غير صحيحة')
       return
@@ -297,15 +381,32 @@ export const Bookings: React.FC = () => {
       return
     }
 
-    // فحص إذا كان الوقت متاح
-    const selectedSlot = availableSlots.find((s) => s.time === formData.booking_time)
-    if (selectedSlot && !selectedSlot.available) {
-      toast.error(`⚠️ للأسف هذا الوقت ${selectedSlot.reason}!\nاختر أوقات أخرى في نفس اليوم`)
+    // فحص المدة
+    const safeDuration =
+      Number.isFinite(formData.duration) && formData.duration >= 5
+        ? Math.floor(formData.duration)
+        : 0
+
+    if (safeDuration < 5) {
+      toast.error('❌ مدة الخدمة يجب أن تكون 5 دقائق على الأقل')
       return
     }
 
+    // فحص إذا كان الوقت متاحاً في الشبكة المحسوبة (المدة الحالية)
+    if (!editingId) {
+      const selectedSlot = availableSlots.find((s) => s.time === formData.booking_time)
+      if (!selectedSlot || !selectedSlot.available) {
+        toast.error(
+          selectedSlot?.reason
+            ? `⚠️ للأسف هذا الوقت ${selectedSlot.reason}!\nاختر أوقات أخرى في نفس اليوم`
+            : '⚠️ هذا الوقت لم يعد متاحاً — اختر وقتاً من القائمة المحدثة'
+        )
+        return
+      }
+    }
+
     try {
-      const booking_time = `${formData.booking_date}T${formData.booking_time}:00+02:00`
+      const booking_time = buildBookingTime(formData.booking_date, formData.booking_time)
 
       // تحقق نهائي من صحة الوقت قبل الإرسال
       if (!booking_time || booking_time.trim() === '') {
@@ -322,7 +423,7 @@ export const Bookings: React.FC = () => {
           barber_id: formData.barber_id || undefined,
           service_type: formData.service_type || undefined,
           booking_time: booking_time,
-          duration: formData.duration,
+          duration: safeDuration,
         }
 
         await updateBooking(editingId, updates)
@@ -340,7 +441,7 @@ export const Bookings: React.FC = () => {
             : undefined,
           service_type: formData.service_type || undefined,
           booking_time: booking_time,
-          duration: formData.duration,
+          duration: safeDuration,
           status: 'pending',
           queue_number: 0, // Will be calculated by addBooking
         } as any)
@@ -348,30 +449,16 @@ export const Bookings: React.FC = () => {
       }
 
       // إعادة تعيين النموذج
-      setFormData({
-        searchQuery: '',
-        client_id: null,
-        client_name: '',
-        client_phone: '',
-        barber_id: null,
-        service_type: '',
-        booking_date: getEgyptDateString(),
-        booking_time: '10:00',
-        duration: 30,
-      })
+      resetForm()
       setShowModal(false)
     } catch (error: any) {
       console.error('Error saving booking:', error)
-      
-      // معالجة أخطاء قاعدة البيانات
+
+      // معالجة أخطاء قاعدة البيانات برسائل واضحة
       if (error.message?.includes('booking_time') || error.message?.includes('NOT NULL')) {
         toast.error('❌ خطأ: الرجاء تحديد التاريخ والوقت بشكل صحيح')
-      } else if (error.message?.includes('محجوز') || error.message?.includes('booked')) {
-        toast.error('⚠️ هذا الموعد محجوز بالفعل - اختر وقت آخر')
-      } else if (error.message?.includes('constraint')) {
-        toast.error('❌ خطأ في البيانات - الرجاء التحقق من جميع الحقول')
       } else {
-        toast.error(`❌ خطأ: ${error.message || 'حدث خطأ أثناء حفظ الحجز'}`)
+        toast.error(`❌ ${translateBookingError(error.message)}`)
       }
     }
   }
@@ -396,42 +483,57 @@ export const Bookings: React.FC = () => {
   }
 
   const handleDelete = async (id: string) => {
-    if (window.confirm('هل متأكد من حذف هذا الحجز؟')) {
-      await deleteBooking(id)
+    const target = bookings.find((b) => b.id === id) || null
+    setBookingToDelete(target)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!bookingToDelete?.id) return
+    try {
+      await deleteBooking(bookingToDelete.id)
+      toast.success('✅ تم حذف الحجز بنجاح')
+    } catch (err) {
+      toast.error(`❌ ${(err as Error)?.message || 'حدث خطأ أثناء حذف الحجز'}`)
+    } finally {
+      setBookingToDelete(null)
     }
   }
 
   const handleStatusChange = async (id: string, status: Booking['status']) => {
     await updateBooking(id, { status })
-    // Refresh available slots after status change
-    if (formData.booking_date) {
-      const slots = calculateAvailableSlots(formData.booking_date, formData.barber_id || undefined)
-      setAvailableSlots(slots)
+    // Available slots recompute automatically when bookings refresh
+  }
+
+  const currentBookings =
+    tab === 'today'
+      ? todayBookings
+      : tab === 'upcoming'
+      ? upcomingBookings
+      : previousBookings
+
+  const statusOptions = Array.from(new Set((bookings || []).map((b: any) => b.status).filter(Boolean)))
+  const staffOptions = Array.from(new Set((bookings || []).map((b: any) => b.barber_name || b.barber_id).filter(Boolean)))
+  const serviceOptions = Array.from(new Set((bookings || []).map((b: any) => b.service_type || b.service_name).filter(Boolean)))
+
+  const grouped = useGroupedBookings(currentBookings, tab, search, statusFilter, staffFilter, serviceFilter, selectedDate)
+  const days = sortOrder === 'desc' ? [...grouped.days].reverse() : grouped.days
+
+  React.useEffect(() => {
+    if (selectedDate && days.length === 0) {
+      setSelectedDate(null)
     }
-  }
-
-  const currentBookings = viewMode === 'today' ? todayBookings : upcomingBookings
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin">
-          <Calendar className="text-pink-400" size={40} />
-        </div>
-      </div>
-    )
-  }
+  }, [selectedDate, days.length])
 
   return (
-    <div className="min-h-screen py-8">
+    <div className="min-h-screen py-6">
       {/* Queue Status Widget */}
       <div className="mb-8">
-        <QueueStatus />
+        <QueueStatus bookings={bookings} />
       </div>
 
       {/* Header */}
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold text-white">الحجوزات</h1>
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-8">
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">الحجوزات</h1>
         <div className="flex gap-2">
           <motion.button
             onClick={() => setShowWorkingHoursModal(true)}
@@ -441,22 +543,25 @@ export const Bookings: React.FC = () => {
             title="اضبط ساعات العمل"
           >
             <Clock size={18} />
-            {workingHours.start}:00 - {workingHours.end}:00
+            <span className="whitespace-nowrap">{workingHours.start}:00 - {workingHours.end}:00</span>
+          </motion.button>
+          <motion.button
+            onClick={() => {
+              setShowWaitingList((v) => !v)
+              if (!showWaitingList) fetchWaitingList()
+            }}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className="flex items-center gap-2 bg-amber-500/20 text-amber-300 px-4 py-2 rounded-lg font-semibold hover:bg-amber-500/30 transition border border-amber-500/30"
+            title="قائمة الانتظار"
+          >
+            <Clock size={18} />
+            <span className="whitespace-nowrap">قائمة الانتظار ({waiting.length})</span>
           </motion.button>
           <motion.button
             onClick={() => {
               setEditingId(null)
-              setFormData({
-                searchQuery: '',
-                client_id: null,
-                client_name: '',
-                client_phone: '',
-                barber_id: null,
-                service_type: '',
-                booking_date: getEgyptDateString(),
-                booking_time: '10:00',
-                duration: 30,
-              })
+              resetForm()
               setShowModal(true)
             }}
             whileHover={{ scale: 1.05 }}
@@ -469,207 +574,89 @@ export const Bookings: React.FC = () => {
         </div>
       </div>
 
-      {/* View Mode Tabs */}
-      <div className="flex gap-4 mb-8">
-        <motion.button
-          onClick={() => setViewMode('today')}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className={`flex items-center gap-2 px-6 py-2 rounded-lg font-semibold transition ${
-            viewMode === 'today'
-              ? 'bg-gradient-to-r from-pink-600 to-pink-700 text-dark'
-              : 'bg-white/10 text-gray-300 hover:bg-white/15'
-          }`}
-        >
-          <Clock size={18} />
-          حجوزات اليوم ({todayBookings.length})
-        </motion.button>
-        <motion.button
-          onClick={() => setViewMode('upcoming')}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className={`flex items-center gap-2 px-6 py-2 rounded-lg font-semibold transition ${
-            viewMode === 'upcoming'
-              ? 'bg-gradient-to-r from-pink-600 to-pink-700 text-dark'
-              : 'bg-white/10 text-gray-300 hover:bg-white/15'
-          }`}
-        >
-          <Calendar size={18} />
-          الحجوزات القادمة ({upcomingBookings.length})
-        </motion.button>
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2 mb-4">
+        {(['today', 'upcoming', 'previous'] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => { setTab(t); setSelectedDate(null) }}
+            className={`px-4 py-2 rounded-lg font-semibold text-sm transition ${tab === t ? 'bg-gradient-to-r from-pink-600 to-pink-700 text-white' : 'bg-white/10 text-gray-300 hover:bg-white/15'}`}
+          >
+            {t === 'today' ? 'اليوم' : t === 'upcoming' ? 'القادمة' : 'السابقة'} ({t === 'today' ? todayBookings.length : t === 'upcoming' ? upcomingBookings.length : previousBookings.length})
+          </button>
+        ))}
       </div>
+
+      <BookingsToolbar
+        search={search}
+        onSearchChange={setSearch}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        staffFilter={staffFilter}
+        onStaffFilterChange={setStaffFilter}
+        serviceFilter={serviceFilter}
+        onServiceFilterChange={setServiceFilter}
+        statusOptions={statusOptions}
+        staffOptions={staffOptions}
+        serviceOptions={serviceOptions}
+        sortOrder={sortOrder}
+        onSortOrderChange={setSortOrder}
+        onExpandAll={() => setExpandedDays(new Set(days.map((d) => d.date)))}
+        onCollapseAll={() => setExpandedDays(new Set())}
+        lang="ar"
+        totalCount={grouped.totalCount}
+        dayCount={days.length}
+        statusCounts={grouped.statusCounts}
+      />
+
+      <DateJumpStrip
+        days={days}
+        selectedDate={selectedDate}
+        onJump={(d) => setSelectedDate((prev) => (prev === d ? null : d))}
+        onClear={() => setSelectedDate(null)}
+        lang="ar"
+      />
 
       {/* Bookings Grid */}
-      <div className="grid gap-4">
-        <AnimatePresence>
-          {currentBookings.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-center py-12 text-gray-400"
-            >
-              <AlertCircle className="mx-auto mb-4 text-pink-400/50" size={40} />
-              <p>لا توجد حجوزات في هذا الوقت</p>
-            </motion.div>
-          ) : (
-            currentBookings.map((booking: any, index: number) => (
-              <motion.div
-                key={booking.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ delay: index * 0.05 }}
-                className={`glass-dark rounded-lg p-6 border-2 transition ${
-                  booking.status === 'completed'
-                    ? 'border-green-500/50 bg-green-500/5'
-                    : booking.status === 'cancelled'
-                    ? 'border-red-500/30 bg-red-500/5'
-                    : 'border-white/10'
-                }`}
-              >
-                <div className="flex justify-between items-start mb-4">
-                  <div className="flex items-center gap-4 flex-1">
-                    <div className="flex gap-2">
-                      <div className="bg-gradient-to-r from-pink-600 to-pink-700/20 rounded-lg px-3 py-1">
-                        <span className="text-pink-400 font-bold">#{booking.queue_number}</span>
-                      </div>
-                      <div
-                        className={`rounded-lg px-3 py-1 text-xs font-bold ${
-                          booking.status === 'completed'
-                            ? 'bg-green-500/30 text-green-300'
-                            : booking.status === 'cancelled'
-                            ? 'bg-red-500/30 text-red-300'
-                            : booking.status === 'ongoing'
-                            ? 'bg-blue-500/30 text-blue-300'
-                            : 'bg-yellow-500/30 text-yellow-300'
-                        }`}
-                      >
-                        {booking.status === 'completed'
-                          ? '✅ اكتمل'
-                          : booking.status === 'cancelled'
-                          ? '❌ ملغى'
-                          : booking.status === 'ongoing'
-                          ? '⏳ جاري'
-                          : '⏰ انتظار'}
-                      </div>
-                    </div>
-                    <div>
-                      <h3 className="text-white font-semibold">{booking.client_name}</h3>
-                      <p className="text-gray-400 text-sm">{booking.client_phone}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {booking.status !== 'completed' && booking.status !== 'cancelled' && (
-                      <motion.button
-                        onClick={() => handleStatusChange(booking.id, 'completed')}
-                        whileHover={{ scale: 1.1 }}
-                        className="p-2 hover:bg-green-500/20 rounded transition text-green-400 border border-green-500/30"
-                        title="تحديد كمكتمل"
-                      >
-                        <CheckCircle2 size={18} />
-                      </motion.button>
-                    )}
-                    <select
-                      value={booking.status}
-                      onChange={(e) => handleStatusChange(booking.id, e.target.value as Booking['status'])}
-                      className={`px-3 py-1 rounded text-sm border focus:outline-none transition ${
-                        booking.status === 'completed'
-                          ? 'bg-green-500/20 text-green-300 border-green-500/40'
-                          : booking.status === 'cancelled'
-                          ? 'bg-red-500/20 text-red-300 border-red-500/40'
-                          : 'bg-white/10 text-white border-white/20 focus:border-pink-500'
-                      }`}
-                    >
-                      <option value="pending">قيد الانتظار</option>
-                      <option value="ongoing">جاري</option>
-                      <option value="completed">اكتمل</option>
-                      <option value="cancelled">ملغى</option>
-                    </select>
-                    <motion.button
-                      onClick={() => handleEdit(booking)}
-                      whileHover={{ scale: 1.1 }}
-                      className="p-2 hover:bg-white/10 rounded transition text-blue-400"
-                    >
-                      <Edit2 size={18} />
-                    </motion.button>
-                    <motion.button
-                      onClick={() => handleDelete(booking.id)}
-                      whileHover={{ scale: 1.1 }}
-                      className="p-2 hover:bg-white/10 rounded transition text-red-400"
-                    >
-                      <Trash2 size={18} />
-                    </motion.button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
-                  <div className="bg-white/5 rounded-lg p-3">
-                    <p className="text-gray-400 text-xs mb-1">الموعد</p>
-                    <p className="text-white font-semibold">
-                      {formatDateEgypt(booking.booking_time, 'ar')}
-                    </p>
-                    <p className="text-pink-400">
-                      {formatTimeEgypt(booking.booking_time, 'ar')}
-                    </p>
-                  </div>
-
-                  {booking.queueInfo && (
-                    <>
-                      <div className="bg-white/5 rounded-lg p-3">
-                        <p className="text-gray-400 text-xs mb-1">أمامك في الدور</p>
-                        <p className="text-white font-semibold text-lg">
-                          {booking.queueInfo.peopleAhead}
-                        </p>
-                        <p className="text-gray-400 text-xs">شخص</p>
-                      </div>
-
-                      <div className="bg-white/5 rounded-lg p-3">
-                        <p className="text-gray-400 text-xs mb-1">الانتظار المتوقع</p>
-                        <p className="text-white font-semibold text-lg">
-                          {booking.queueInfo.estimatedWaitMinutes}
-                        </p>
-                        <p className="text-gray-400 text-xs">دقيقة</p>
-                      </div>
-
-                      <div className="bg-white/5 rounded-lg p-3">
-                        <p className="text-gray-400 text-xs mb-1">الوقت المتوقع</p>
-                        <p className="text-pink-400 font-semibold text-sm">
-                          {booking.queueInfo.estimatedStartTime}
-                        </p>
-                      </div>
-                    </>
-                  )}
-
-                  {!booking.queueInfo && (
-                    <div className="bg-white/5 rounded-lg p-3">
-                      <p className="text-gray-400 text-xs mb-1">المدة</p>
-                      <p className="text-white font-semibold">{booking.duration || 30}</p>
-                      <p className="text-gray-400 text-xs">دقيقة</p>
-                    </div>
-                  )}
-                </div>
-
-                {(booking.barber_name || booking.service_type) && (
-                  <div className="flex gap-4 text-sm">
-                    {booking.barber_name && (
-                      <div className="flex items-center gap-2 bg-white/5 px-3 py-1 rounded">
-                        <span className="text-gray-400">الموظف:</span>
-                        <span className="text-white font-semibold">{booking.barber_name}</span>
-                      </div>
-                    )}
-                    {booking.service_type && (
-                      <div className="flex items-center gap-2 bg-white/5 px-3 py-1 rounded">
-                        <span className="text-gray-400">النوع:</span>
-                        <span className="text-white font-semibold">{booking.service_type}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </motion.div>
-            ))
-          )}
-        </AnimatePresence>
-      </div>
+      {loading ? (
+        <div className="space-y-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="glass-dark rounded-lg p-4 border border-white/10 animate-pulse h-12" />
+          ))}
+        </div>
+      ) : days.length === 0 ? (
+        <div className="text-center py-12 text-gray-400">
+          <AlertCircle className="mx-auto mb-4 text-pink-400/50" size={40} />
+          <p>لا توجد حجوزات</p>
+          <button
+            onClick={() => { setSearch(''); setStatusFilter('all'); setStaffFilter('all'); setServiceFilter('all'); setSelectedDate(null) }}
+            className="mt-4 px-4 py-2 bg-white/10 text-white rounded-lg border border-white/20 text-sm hover:bg-white/20"
+          >
+            مسح الفلاتر
+          </button>
+        </div>
+      ) : (
+        days.map((day) => (
+          <BookingDayGroup
+            key={day.date}
+            date={day.date}
+            bookings={day.bookings}
+            lang="ar"
+            expanded={expandedDays.has(day.date) || (expandedDays.size === 0 && day.date === days[0]?.date)}
+            onToggleExpand={(d) => setExpandedDays((prev) => {
+              const next = new Set(prev)
+              if (next.has(d)) { next.delete(d) } else { next.add(d) }
+              return next
+            })}
+            openBookingId={openBookingId}
+            onToggleBooking={(id) => setOpenBookingId((prev) => (prev === id ? null : id))}
+            onConfirm={(id) => handleStatusChange(id, 'completed')}
+            onEdit={handleEdit}
+            onCancel={(id) => handleStatusChange(id, 'cancelled')}
+            onDelete={handleDelete}
+          />
+        ))
+      )}
 
       {/* Modal */}
       <AnimatePresence>
@@ -686,15 +673,19 @@ export const Bookings: React.FC = () => {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-dark rounded-lg p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-pink-500/20"
+              className="glass-dark rounded-lg p-6 sm:p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-pink-500/20"
+              role="dialog"
+              aria-modal="true"
+              aria-label={editingId ? 'تعديل الحجز' : 'حجز جديد'}
             >
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-white">
+                <h2 className="text-xl sm:text-2xl font-bold text-white">
                   {editingId ? 'تعديل الحجز' : 'حجز جديد'}
                 </h2>
                 <button
                   onClick={() => setShowModal(false)}
                   className="p-2 hover:bg-white/10 rounded transition"
+                  aria-label="إغلاق"
                 >
                   <X size={20} className="text-gray-400" />
                 </button>
@@ -704,7 +695,7 @@ export const Bookings: React.FC = () => {
                 {/* Barber Selection - FIRST STEP */}
                 <div>
                   <label className="block text-sm font-semibold text-white mb-2">
-                    💼 اختر الموظف *
+                    💼 اختر الطبيب *
                   </label>
                   <div className="space-y-2">
                     <select
@@ -712,12 +703,11 @@ export const Bookings: React.FC = () => {
                       onChange={(e) => {
                         if (e.target.value) {
                           setFormData({ ...formData, barber_id: e.target.value })
-                          setAvailableSlots([]) // إعادة تعيين الأوقات
                         }
                       }}
                       className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border-2 border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
                     >
-                      <option value="">-- اختر الموظف --</option>
+                      <option value="">-- اختر الطبيب --</option>
                       {barbers
                         ?.filter((b) => b.active)
                         .map((barber) => (
@@ -775,20 +765,20 @@ export const Bookings: React.FC = () => {
                       placeholder="ابحث عن الاسم أو رقم الهاتف"
                       value={formData.searchQuery}
                       onChange={(e) => handleClientSearch(e.target.value)}
-                      className="w-full bg-white/15 text-white px-4 py-2 rounded-lg border-2 border-white/30 focus:border-pink-500 focus:outline-none focus:bg-white/20 transition placeholder-gray-300"
+                      className="w-full bg-white/15 text-white px-4 py-2 rounded-lg border-2 border-white/30 focus:border-pink-500 focus:outline-none focus:bg-white/20 transition placeholder-gray-300 pe-10"
                     />
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                    <Search className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
 
                     {/* Search Results Dropdown */}
                     {showSearchResults && searchResults.length > 0 && (
-                      <div className="absolute top-full right-0 w-full mt-1 bg-gray-900 border-2 border-pink-500 rounded-lg shadow-2xl z-50 max-h-48 overflow-y-auto">
+                      <div className="absolute top-full start-0 w-full mt-1 bg-gray-900 border-2 border-pink-500 rounded-lg shadow-2xl z-50 max-h-48 overflow-y-auto">
                         {searchResults.map((client) => (
                           <motion.button
                             key={client.id}
                             type="button"
                             onClick={() => selectClient(client)}
-                            whileHover={{ backgroundColor: '#D4AF37' }}
-                            className="w-full text-right px-4 py-3 text-white hover:bg-gradient-to-r from-pink-600 to-pink-700 hover:text-dark transition border-b border-gray-700 last:border-b-0 font-medium"
+                            whileHover={{ backgroundColor: '#8A5FB0' }}
+                            className="w-full text-start px-4 py-3 text-white hover:bg-gradient-to-r from-pink-600 to-pink-700 hover:text-dark transition border-b border-gray-700 last:border-b-0 font-medium"
                           >
                             <div className="font-semibold text-base">{client.name}</div>
                             <div className="text-xs text-gray-300">{client.phone}</div>
@@ -809,7 +799,7 @@ export const Bookings: React.FC = () => {
 
                 {/* Date & Time Selection */}
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-semibold text-white mb-2">
                         📅 التاريخ *
@@ -840,12 +830,12 @@ export const Bookings: React.FC = () => {
                           <>
                             <option value="" disabled>-- اختر وقت متاح --</option>
                             {availableSlots.map((slot) => (
-                              <option 
-                                key={slot.time} 
+                              <option
+                                key={slot.time}
                                 value={slot.time}
                                 disabled={!slot.available}
                               >
-                                {slot.time} {slot.available ? '✓ متاح' : '✗ محجوز'}
+                                {slot.time} {slot.available ? '✓ متاح' : '✗ محجوب'}
                               </option>
                             ))}
                           </>
@@ -859,7 +849,7 @@ export const Bookings: React.FC = () => {
                     <p className="text-xs text-gray-400 mb-3">
                       🟢 = متاح | 🔴 = محجوز (قيد الانتظار) | ✅ = اكتمل
                     </p>
-                    <div className="grid grid-cols-6 gap-2 max-h-40 overflow-y-auto">
+                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-40 overflow-y-auto">
                       {availableSlots.map((slot) => (
                         <motion.button
                           key={slot.time}
@@ -905,7 +895,19 @@ export const Bookings: React.FC = () => {
                         <CheckCircle2 size={18} className="text-blue-400" />
                         <p className="text-sm font-semibold text-blue-300">معاينة الحجز</p>
                       </div>
-                      <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                        <div>
+                          <span className="text-gray-400">يبدأ:</span>
+                          <p className="text-lg font-bold text-white">{previewInfo.startTime}</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-400">ينتهي:</span>
+                          <p className="text-lg font-bold text-white">{previewInfo.endTime}</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-400">المدة:</span>
+                          <p className="text-lg font-bold text-pink-300">{previewInfo.duration} دقيقة</p>
+                        </div>
                         <div>
                           <span className="text-gray-400">رقمك في الدور:</span>
                           <p className="text-lg font-bold text-pink-400">#{previewInfo.queue_number}</p>
@@ -913,6 +915,12 @@ export const Bookings: React.FC = () => {
                         <div>
                           <span className="text-gray-400">الانتظار المتوقع:</span>
                           <p className="text-lg font-bold text-white">{previewInfo.estimatedWait} دقيقة</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-400">الموعد التالي المتاح:</span>
+                          <p className="text-lg font-bold text-emerald-300">
+                            {previewInfo.nextStart || 'لا يوجد'}
+                          </p>
                         </div>
                       </div>
                     </motion.div>
@@ -926,12 +934,19 @@ export const Bookings: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    min="15"
-                    step="15"
-                    value={formData.duration}
-                    onChange={(e) => setFormData({ ...formData, duration: parseInt(e.target.value) })}
+                    min="5"
+                    step="5"
+                    inputMode="numeric"
+                    value={Number.isFinite(formData.duration) && formData.duration > 0 ? formData.duration : ''}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      setFormData({ ...formData, duration: raw === '' ? 0 : parseInt(raw, 10) })
+                    }}
                     className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
                   />
+                  <p className="text-xs text-gray-400 mt-1">
+                    الافتراضي 30 دقيقة — يمكنك تعديل المدة، وستُحدَّث الأوقات تلقائياً.
+                  </p>
                 </div>
 
                 {/* Service Type (Optional) */}
@@ -941,7 +956,7 @@ export const Bookings: React.FC = () => {
                   </label>
                   <input
                     type="text"
-                    placeholder="مثل: حلاقة عادية، حلاقة + لحية، عناية اللحية..."
+                    placeholder="مثل: عناية بالبشرة، جلسة تفتيح..."
                     value={formData.service_type}
                     onChange={(e) => setFormData({ ...formData, service_type: e.target.value })}
                     className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border-2 border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
@@ -949,7 +964,7 @@ export const Bookings: React.FC = () => {
                 </div>
 
                 {/* Submit */}
-                <div className="flex gap-4 pt-4">
+                <div className="flex flex-col sm:flex-row gap-4 pt-4">
                   <motion.button
                     type="submit"
                     whileHover={{ scale: 1.02 }}
@@ -989,13 +1004,17 @@ export const Bookings: React.FC = () => {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-8 shadow-2xl max-w-md w-full border border-white/10"
+              className="force-dark bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-8 shadow-2xl max-w-md w-full border border-white/10"
+              role="dialog"
+              aria-modal="true"
+              aria-label="ساعات العمل"
             >
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-white">⏰ ساعات العمل</h2>
                 <button
                   onClick={() => setShowWorkingHoursModal(false)}
                   className="p-2 hover:bg-white/10 rounded transition"
+                  aria-label="إغلاق"
                 >
                   <X size={20} className="text-gray-400" />
                 </button>
@@ -1055,6 +1074,10 @@ export const Bookings: React.FC = () => {
                 <motion.button
                   type="button"
                   onClick={() => {
+                    updateSetting('working_hours', {
+                      start: workingHours.start,
+                      end: workingHours.end,
+                    }).catch(() => {})
                     toast.success(
                       `✅ تم تحديث ساعات العمل: ${String(workingHours.start).padStart(2, '0')}:00 - ${String(workingHours.end).padStart(2, '0')}:00`
                     )
@@ -1071,6 +1094,22 @@ export const Bookings: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Delete Booking Confirmation */}
+      <ConfirmDialog
+        isOpen={!!bookingToDelete}
+        onClose={() => setBookingToDelete(null)}
+        onConfirm={handleConfirmDelete}
+        title="حذف الحجز"
+        description={
+          bookingToDelete
+            ? `هل متأكد من حذف حجز ${bookingToDelete.client_name || 'العميل'}؟ سيتم إلغاؤه نهائياً ولا يمكن التراجع عن هذا الإجراء.`
+            : ''
+        }
+        confirmText="حذف"
+        cancelText="إلغاء"
+        variant="danger"
+      />
     </div>
   )
 }

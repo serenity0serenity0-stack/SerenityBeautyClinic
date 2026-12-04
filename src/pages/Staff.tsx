@@ -1,13 +1,20 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import { GlassCard } from '../components/ui/GlassCard'
 import { Modal } from '../components/ui/Modal'
+import { Badge } from '../components/ui/Badge'
 import { useBarbers } from '../db/hooks/useBarbers'
 import { useTransactions } from '../db/hooks/useTransactions'
+import { useAuth } from '../hooks/useAuth'
 import { motion } from 'framer-motion'
-import { Trash2, Edit2, Plus, DollarSign, Users, TrendingUp } from 'lucide-react'
+import { Trash2, Edit2, Plus, DollarSign, Users, TrendingUp, UserX, Calendar, Clock, User } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { appEmitter } from '../utils/eventEmitter'
+import { getEgyptDateString, getEgyptYearMonth } from '../utils/egyptTime'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { DoctorShiftPanel } from '../components/DoctorShiftPanel'
+import { Skeleton, KpiValueSkeleton, CardGridSkeleton, DoctorCardSkeleton } from '../components/skeletons'
 
 interface StaffStats {
   clientCount: number
@@ -16,28 +23,85 @@ interface StaffStats {
   lastVisit?: string
 }
 
+const lastDayOfMonth = (ym: string): string => {
+  const [year, month] = ym.split('-').map(Number)
+  const last = new Date(year, month, 0).getDate()
+  return `${ym}-${String(last).padStart(2, '0')}`
+}
+
 export const Staff: React.FC = () => {
   const { t } = useTranslation()
-  const { barbers, addBarber, updateBarber, deleteBarber } = useBarbers()
-  const { transactions, fetchTransactions } = useTransactions()
-  
+  const { clinicId } = useAuth()
+  const queryClient = useQueryClient()
+  const { barbers, loading: barbersLoading, addBarber, updateBarber, deleteBarber } = useBarbers()
+
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingBarberId, setEditingBarberId] = useState<string | null>(null)
-  const [formData, setFormData] = useState({ name: '', phone: '' })
-  const [staffStats, setStaffStats] = useState<{
-    [barberId: string]: StaffStats
-  }>({})
+  const [formData, setFormData] = useState<{
+    name: string
+    phone: string
+    working_hours_start: string
+    working_hours_end: string
+    days_off: number[]
+    vacation_start: string
+    vacation_end: string
+  }>({
+    name: '',
+    phone: '',
+    working_hours_start: '09:00',
+    working_hours_end: '21:00',
+    days_off: [],
+    vacation_start: '',
+    vacation_end: '',
+  })
+  const [selectedMonth, setSelectedMonth] = useState(getEgyptYearMonth())
+  const { transactions, loading: transactionsLoading } = useTransactions({
+    dateFrom: `${selectedMonth}-01`,
+    dateTo: selectedMonth === getEgyptDateString().slice(0, 7) ? getEgyptDateString() : lastDayOfMonth(selectedMonth),
+  })
 
-  // Load transactions on mount
-  useEffect(() => {
-    fetchTransactions()
-  }, [fetchTransactions])
+  // Derived synchronously so the summary never paints stale zeros for a frame
+  // after the transactions query resolves. Calculations are unchanged.
+  const staffStats = useMemo(() => {
+    const stats: { [barberId: string]: StaffStats } = {}
 
-  // Listen for new transactions and refresh
+    barbers.forEach(barber => {
+      const barberTransactions = transactions.filter(
+        t => t.barber_id === barber.id && String(t.date).startsWith(selectedMonth)
+      )
+
+      // All unique clients in the selected month
+      const allUniqueClients = new Set(barberTransactions.map(t => t.client_id))
+
+      // Revenue in the selected month
+      const monthRevenue = barberTransactions.reduce((sum, t) => sum + t.total, 0)
+
+      // Last visit in the selected month
+      const lastTransaction = barberTransactions[0]
+
+      stats[barber.id!] = {
+        clientCount: allUniqueClients.size,
+        monthlyRevenue: monthRevenue,
+        totalRevenue: monthRevenue,
+        lastVisit: lastTransaction?.date
+      }
+    })
+
+    return stats
+  }, [barbers, transactions, selectedMonth])
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
+  const [selectedBarberForDetail, setSelectedBarberForDetail] = useState<any>(null)
+  const [historyLimit, setHistoryLimit] = useState(20)
+  const [barberToDelete, setBarberToDelete] = useState<string | null>(null)
+
+  // React Query auto-fetches on mount; no manual call needed.
+
+  // Listen for new transactions — invalidate so React Query refreshes when a
+  // mounted consumer needs the data, without forcing redundant refetches.
   useEffect(() => {
-    const handleNewTransaction = async () => {
-      console.log('New transaction detected, refreshing data...')
-      await fetchTransactions()
+    const handleNewTransaction = () => {
+      console.log('New transaction detected, invalidating queries...')
+      queryClient.invalidateQueries({ queryKey: ['transactions', clinicId] })
     }
 
     appEmitter.on('transaction:created', handleNewTransaction)
@@ -45,51 +109,22 @@ export const Staff: React.FC = () => {
     return () => {
       appEmitter.off('transaction:created', handleNewTransaction)
     }
-  }, [fetchTransactions])
+  }, [queryClient, clinicId])
 
-  // Calculate staff statistics
-  useEffect(() => {
-    const stats: typeof staffStats = {}
-    
-    barbers.forEach(barber => {
-      const barberTransactions = transactions.filter(t => t.barber_id === barber.id)
-      
-      // Current month transactions
-      const today = new Date()
-      const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1)
-      const currentMonthTransactions = barberTransactions.filter(t => {
-        const tDate = new Date(String(t.date))
-        return tDate >= currentMonthStart && tDate <= today
-      })
-      
-      // All unique clients
-      const allUniqueClients = new Set(barberTransactions.map(t => t.client_id))
-      
-      // Monthly revenue
-      const monthlyRevenue = currentMonthTransactions.reduce((sum, t) => sum + t.total, 0)
-      
-      // Total revenue
-      const totalRevenue = barberTransactions.reduce((sum, t) => sum + t.total, 0)
-      
-      // Last visit
-      const lastTransaction = barberTransactions[0]
-      
-      stats[barber.id!] = {
-        clientCount: allUniqueClients.size,
-        monthlyRevenue,
-        totalRevenue,
-        lastVisit: lastTransaction?.date
-      }
-    })
-    
-    setStaffStats(stats)
-  }, [barbers, transactions])
+  // Calculate staff statistics for the selected month.
+  // Doctor totals are scoped to the selected month so the numbers reset
+  // at the start of each month.
 
   const handleEditClick = (barber: any) => {
     setEditingBarberId(barber.id)
     setFormData({
       name: barber.name,
       phone: barber.phone || '',
+      working_hours_start: barber.working_hours_start || '09:00',
+      working_hours_end: barber.working_hours_end || '21:00',
+      days_off: Array.isArray(barber.days_off) ? barber.days_off : [],
+      vacation_start: barber.vacation_start || '',
+      vacation_end: barber.vacation_end || '',
     })
     setIsModalOpen(true)
   }
@@ -100,20 +135,38 @@ export const Staff: React.FC = () => {
       return
     }
 
+    const schedule = {
+      working_hours_start: formData.working_hours_start || null,
+      working_hours_end: formData.working_hours_end || null,
+      days_off: formData.days_off.length > 0 ? formData.days_off : null,
+      vacation_start: formData.vacation_start || null,
+      vacation_end: formData.vacation_end || null,
+    }
+
     try {
       if (editingBarberId) {
         await updateBarber(editingBarberId, {
           name: formData.name,
           phone: formData.phone,
+          ...schedule,
         })
       } else {
         await addBarber({
           name: formData.name,
           phone: formData.phone,
           active: true,
+          ...schedule,
         })
       }
-      setFormData({ name: '', phone: '' })
+      setFormData({
+        name: '',
+        phone: '',
+        working_hours_start: '09:00',
+        working_hours_end: '21:00',
+        days_off: [],
+        vacation_start: '',
+        vacation_end: '',
+      })
       setIsModalOpen(false)
       setEditingBarberId(null)
     } catch (err) {
@@ -122,32 +175,109 @@ export const Staff: React.FC = () => {
   }
 
   const handleDelete = async (id: string) => {
-    if (confirm('هل تريد حذف هذا الموظف؟')) {
-      try {
-        await deleteBarber(id)
-      } catch (err) {
-        toast.error(t('errors.database_error'))
-      }
+    setBarberToDelete(id)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!barberToDelete) return
+    try {
+      await deleteBarber(barberToDelete)
+      toast.success('✅ تم حذف الطبيب بنجاح')
+    } catch (err) {
+      toast.error(t('errors.database_error'))
+    } finally {
+      setBarberToDelete(null)
     }
   }
 
   const handleToggleActive = async (id: string, currentActive: boolean) => {
     try {
       await updateBarber(id, { active: !currentActive })
-      toast.success(!currentActive ? 'تم تفعيل الموظف' : 'تم تعطيل الموظف')
+      toast.success(!currentActive ? 'تم تفعيل الطبيب' : 'تم تعطيل الطبيب')
     } catch (err) {
       toast.error(t('errors.database_error'))
     }
   }
 
+  const handleViewDetails = (barber: any) => {
+    setSelectedBarberForDetail(barber)
+    setHistoryLimit(20)
+    setIsDetailModalOpen(true)
+  }
+
+  const getTransactionServiceNames = (t: any): string[] => {
+    if (Array.isArray(t.items)) {
+      return (t.items as any[]).map((it: any) => it?.name).filter(Boolean)
+    }
+    return t.service_type ? [t.service_type] : []
+  }
+
+  const formatMoney = (amount: number): string =>
+    `${Number(amount || 0).toLocaleString('en-EG', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })} ج.م`
+
+  const formatArabicDate = (date: string): string => {
+    try {
+      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date(`${date}T12:00:00`))
+    } catch {
+      return date
+    }
+  }
+
+  const formatArabicTime = (time: string | undefined): string => {
+    const parts = (time || '').split(':')
+    if (parts.length < 2) return time || ''
+    let hours = parseInt(parts[0], 10)
+    if (isNaN(hours)) return time || ''
+    const suffix = hours >= 12 ? 'مساءً' : 'صباحاً'
+    hours = hours % 12 || 12
+    return `${String(hours).padStart(2, '0')}:${parts[1]} ${suffix}`
+  }
+
   const openAddModal = () => {
     setEditingBarberId(null)
-    setFormData({ name: '', phone: '' })
+    setFormData({
+      name: '',
+      phone: '',
+      working_hours_start: '09:00',
+      working_hours_end: '21:00',
+      days_off: [],
+      vacation_start: '',
+      vacation_end: '',
+    })
     setIsModalOpen(true)
   }
 
+  const DAYS_LABELS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+
+  const toggleDayOff = (day: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      days_off: prev.days_off.includes(day)
+        ? prev.days_off.filter((d) => d !== day)
+        : [...prev.days_off, day],
+    }))
+  }
+
   const totalMonthlyRevenue = Object.values(staffStats).reduce((sum, s) => sum + s.monthlyRevenue, 0)
-  const totalRevenue = Object.values(staffStats).reduce((sum, s) => sum + s.totalRevenue, 0)
+  const monthTransactionCount = transactions.filter(t => String(t.date).startsWith(selectedMonth)).length
+  const activeBarbers = barbers.filter(b => b.active).length
+
+  const selectedDoctorTransactions = selectedBarberForDetail?.id
+    ? transactions
+        .filter((t) => t.barber_id === selectedBarberForDetail.id)
+        .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+    : []
+  const visibleDoctorHistory = selectedDoctorTransactions.slice(0, historyLimit)
+  const doctorMonthRevenue = selectedDoctorTransactions
+    .filter((t) => String(t.date).startsWith(selectedMonth))
+    .reduce((sum, t) => sum + (t.total || 0), 0)
 
   return (
     <div className="space-y-6">
@@ -163,13 +293,32 @@ export const Staff: React.FC = () => {
         </button>
       </div>
 
+      {/* Month Filter - totals reset at the start of each month */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <label className="text-sm text-gray-400">فلترة حسب الشهر</label>
+        <input
+          type="month"
+          value={selectedMonth}
+          onChange={(e) => setSelectedMonth(e.target.value)}
+          className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-pink-400/40"
+        />
+        <span className="text-xs text-gray-500">
+          أرباح كل طبيب تُحسب من أول الشهر حتى نهايته ويُصفَّر الإجمالي مع بداية كل شهر
+        </span>
+      </div>
+
       {/* Summary Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <GlassCard className="bg-white/5">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-gray-400 text-sm">{t('pages.staff_count')}</p>
-              <p className="text-3xl font-bold text-white mt-2">{barbers.length}</p>
+              <div className="text-3xl font-bold text-white mt-2">
+                <Skeleton loading={barbersLoading} skeleton={<KpiValueSkeleton />}>
+                  {barbers.length}
+                </Skeleton>
+              </div>
+              <p className="text-xs text-gray-500 mt-1">{activeBarbers} نشط</p>
             </div>
             <Users size={40} className="text-pink-400" />
           </div>
@@ -178,11 +327,13 @@ export const Staff: React.FC = () => {
         <GlassCard className="bg-white/5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-gray-400 text-sm">{t('pages.monthly_revenue')}</p>
-              <p className="text-3xl font-bold text-white mt-2">
-                {totalMonthlyRevenue.toLocaleString('en-US')}
-              </p>
-              <p className="text-xs text-gray-500 mt-1">{t('common.currency')}</p>
+              <p className="text-gray-400 text-sm">أرباح الشهر</p>
+              <div className="text-3xl font-bold text-white mt-2">
+                <Skeleton loading={barbersLoading || transactionsLoading} skeleton={<KpiValueSkeleton />}>
+                  {totalMonthlyRevenue.toLocaleString('en-US')}
+                </Skeleton>
+              </div>
+              <p className="text-xs text-gray-500 mt-1">{t('common.currency')} - {selectedMonth}</p>
             </div>
             <DollarSign size={40} className="text-green-400" />
           </div>
@@ -191,11 +342,13 @@ export const Staff: React.FC = () => {
         <GlassCard className="bg-white/5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-gray-400 text-sm">إجمالي الأرباح</p>
-              <p className="text-3xl font-bold text-white mt-2">
-                {totalRevenue.toLocaleString('ar-EG')}
-              </p>
-              <p className="text-xs text-gray-500 mt-1">ج.م</p>
+              <p className="text-gray-400 text-sm">عدد عمليات الشهر</p>
+              <div className="text-3xl font-bold text-white mt-2">
+                <Skeleton loading={transactionsLoading} skeleton={<KpiValueSkeleton />}>
+                  {monthTransactionCount}
+                </Skeleton>
+              </div>
+              <p className="text-xs text-gray-500 mt-1">{selectedMonth}</p>
             </div>
             <TrendingUp size={40} className="text-blue-400" />
           </div>
@@ -203,15 +356,23 @@ export const Staff: React.FC = () => {
       </div>
 
       {/* Staff Grid */}
+      <Skeleton
+        loading={barbersLoading}
+        skeleton={
+          <CardGridSkeleton cards={6} className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <DoctorCardSkeleton />
+          </CardGridSkeleton>
+        }
+      >
       {barbers.length === 0 ? (
         <GlassCard>
           <div className="text-center py-12">
-            <p className="text-gray-400">لا يوجد موظفين بعد</p>
+            <p className="text-gray-400">لا يوجد أطباء بعد</p>
             <button
               onClick={openAddModal}
               className="mt-4 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700 text-black rounded-lg font-semibold hover:from-pink-700 hover:to-pink-800 transition"
             >
-              إضافة موظف الآن
+              إضافة طبيب الآن
             </button>
           </div>
         </GlassCard>
@@ -231,7 +392,10 @@ export const Staff: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.05 }}
               >
-                <GlassCard>
+                <GlassCard
+                  className={!barber.active ? 'opacity-75' : ''}
+                  onClick={() => handleViewDetails(barber)}
+                >
                   <div className="space-y-4">
                     {/* Header */}
                     <div className="flex items-start justify-between">
@@ -240,17 +404,44 @@ export const Staff: React.FC = () => {
                         {barber.phone && (
                           <p className="text-gray-400 text-sm mt-1">📱 {barber.phone}</p>
                         )}
+                        {barber.working_hours_start && barber.working_hours_end && (
+                          <p className="text-gray-500 text-xs mt-1">
+                            🕐 {barber.working_hours_start.slice(0, 5)} - {barber.working_hours_end.slice(0, 5)}
+                          </p>
+                        )}
+                        {Array.isArray(barber.days_off) && barber.days_off.length > 0 && (
+                          <p className="text-amber-400/80 text-xs mt-1">
+                            إجازة: {barber.days_off.map((d) => DAYS_LABELS[d]).filter(Boolean).join('، ')}
+                          </p>
+                        )}
+                        {barber.vacation_start && barber.vacation_end && (
+                          <p className="text-amber-400/80 text-xs mt-1">
+                            🏖 إجازة من {barber.vacation_start} إلى {barber.vacation_end}
+                          </p>
+                        )}
                       </div>
                       <div 
-                        onClick={() => handleToggleActive(barber.id!, barber.active)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleToggleActive(barber.id!, barber.active)
+                        }}
+                        title="اضغط لتبديل حالة الطبيب"
                         className={`px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap cursor-pointer transition hover:opacity-80 ${
                           barber.active 
                             ? 'bg-green-500/20 text-green-300'
-                            : 'bg-gray-500/20 text-gray-300'
+                            : 'bg-red-500/20 text-red-300'
                         }`}>
                         {barber.active ? 'نشط' : 'غير نشط'}
                       </div>
                     </div>
+
+                    {/* Inactive banner */}
+                    {!barber.active && (
+                      <div className="bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-semibold rounded-lg px-3 py-2 flex items-center gap-2">
+                        <UserX size={14} className="shrink-0" />
+                        هذا الطبيب غير نشط ولا يظهر في قائمة أطباء الكاشير
+                      </div>
+                    )}
 
                     {/* Stats */}
                     <div className="space-y-3 border-t border-white/10 pt-3">
@@ -259,15 +450,9 @@ export const Staff: React.FC = () => {
                         <span className="text-white font-bold">{stats.clientCount}</span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-gray-400 text-sm">الأرباح هذا الشهر</span>
+                        <span className="text-gray-400 text-sm">أرباح الشهر</span>
                         <span className="text-green-400 font-bold">
                           {stats.monthlyRevenue.toLocaleString('ar-EG')} ج.م
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-gray-400 text-sm">إجمالي الأرباح</span>
-                        <span className="text-blue-400 font-bold">
-                          {stats.totalRevenue.toLocaleString('ar-EG')} ج.م
                         </span>
                       </div>
                       {stats.lastVisit && (
@@ -281,14 +466,20 @@ export const Staff: React.FC = () => {
                     {/* Actions */}
                     <div className="flex gap-2 pt-3 border-t border-white/10">
                       <button
-                        onClick={() => handleEditClick(barber)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleEditClick(barber)
+                        }}
                         className="flex-1 px-3 py-2 bg-blue-500/20 text-blue-300 border border-blue-400/50 rounded hover:bg-blue-500/30 transition flex items-center justify-center gap-2 text-sm"
                       >
                         <Edit2 size={16} />
                         تعديل
                       </button>
                       <button
-                        onClick={() => handleDelete(barber.id!)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleDelete(barber.id!)
+                        }}
                         className="flex-1 px-3 py-2 bg-red-500/20 text-red-300 border border-red-400/50 rounded hover:bg-red-500/30 transition flex items-center justify-center gap-2 text-sm"
                       >
                         <Trash2 size={16} />
@@ -302,6 +493,7 @@ export const Staff: React.FC = () => {
           })}
         </div>
       )}
+      </Skeleton>
 
       {/* Modal */}
       <Modal
@@ -309,13 +501,21 @@ export const Staff: React.FC = () => {
         onClose={() => {
           setIsModalOpen(false)
           setEditingBarberId(null)
-          setFormData({ name: '', phone: '' })
+          setFormData({
+            name: '',
+            phone: '',
+            working_hours_start: '09:00',
+            working_hours_end: '21:00',
+            days_off: [],
+            vacation_start: '',
+            vacation_end: '',
+          })
         }}
-        title={editingBarberId ? 'تعديل الموظف' : 'إضافة موظف جديد'}
+        title={editingBarberId ? 'تعديل الطبيب' : 'إضافة طبيب جديد'}
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm text-gray-300 mb-2">اسم الموظف *</label>
+            <label className="block text-sm text-gray-300 mb-2">اسم الطبيب *</label>
             <input
               type="text"
               placeholder="مثال: أحمد"
@@ -336,6 +536,68 @@ export const Staff: React.FC = () => {
             />
           </div>
 
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">بداية العمل</label>
+              <input
+                type="time"
+                value={formData.working_hours_start}
+                onChange={(e) => setFormData({ ...formData, working_hours_start: e.target.value })}
+                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-pink-500"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">نهاية العمل</label>
+              <input
+                type="time"
+                value={formData.working_hours_end}
+                onChange={(e) => setFormData({ ...formData, working_hours_end: e.target.value })}
+                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-pink-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm text-gray-300 mb-2">أيام الإجازة الأسبوعية</label>
+            <div className="flex flex-wrap gap-2">
+              {DAYS_LABELS.map((label, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => toggleDayOff(i)}
+                  className={`px-3 py-1.5 rounded text-xs font-semibold border transition ${
+                    formData.days_off.includes(i)
+                      ? 'bg-amber-500/30 text-amber-300 border-amber-500/50'
+                      : 'bg-white/10 text-gray-300 border-white/20 hover:bg-white/15'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">إجازة من</label>
+              <input
+                type="date"
+                value={formData.vacation_start}
+                onChange={(e) => setFormData({ ...formData, vacation_start: e.target.value })}
+                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-pink-500"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">إجازة إلى</label>
+              <input
+                type="date"
+                value={formData.vacation_end}
+                onChange={(e) => setFormData({ ...formData, vacation_end: e.target.value })}
+                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-pink-500"
+              />
+            </div>
+          </div>
+
           <div className="flex gap-3 pt-4">
             <button
               onClick={handleSaveStaff}
@@ -347,7 +609,15 @@ export const Staff: React.FC = () => {
               onClick={() => {
                 setIsModalOpen(false)
                 setEditingBarberId(null)
-                setFormData({ name: '', phone: '' })
+                setFormData({
+                  name: '',
+                  phone: '',
+                  working_hours_start: '09:00',
+                  working_hours_end: '21:00',
+                  days_off: [],
+                  vacation_start: '',
+                  vacation_end: '',
+                })
               }}
               className="flex-1 px-4 py-2 bg-gray-600/50 text-gray-300 rounded-lg font-semibold hover:bg-gray-600 transition"
             >
@@ -356,6 +626,168 @@ export const Staff: React.FC = () => {
           </div>
         </div>
       </Modal>
+
+      {/* Doctor Detail Modal with Appointment History */}
+      <Modal
+        isOpen={isDetailModalOpen}
+        onClose={() => {
+          setIsDetailModalOpen(false)
+          setSelectedBarberForDetail(null)
+        }}
+        title={`${selectedBarberForDetail?.name} - ${t('clients.visit_history')}`}
+        size="wide"
+      >
+        {selectedBarberForDetail && (
+          <div className="space-y-6">
+            {/* Doctor Summary */}
+            <div className="grid grid-cols-3 gap-4">
+              <div className="bg-white/5 p-4 rounded-lg">
+                <p className="text-xs text-gray-400 mb-1">الحالة</p>
+                <p className={`text-2xl font-bold ${selectedBarberForDetail.active ? 'text-green-400' : 'text-red-400'}`}>
+                  {selectedBarberForDetail.active ? 'نشط' : 'غير نشط'}
+                </p>
+              </div>
+              <div className="bg-white/5 p-4 rounded-lg">
+                <p className="text-xs text-gray-400 mb-1">عدد العمليات</p>
+                <p className="text-2xl font-bold text-pink-400">{selectedDoctorTransactions.length}</p>
+              </div>
+              <div className="bg-white/5 p-4 rounded-lg">
+                <p className="text-xs text-gray-400 mb-1">أرباح {selectedMonth}</p>
+                <p className="text-2xl font-bold text-pink-400">{formatMoney(doctorMonthRevenue)}</p>
+              </div>
+            </div>
+
+            {/* Doctor Information */}
+            <div className="bg-white/5 p-4 rounded-lg border border-white/10 space-y-2">
+              <h3 className="text-lg font-bold text-white mb-3">بيانات الطبيب</h3>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400 text-sm">رقم الهاتف</span>
+                <span className="text-white font-semibold">{selectedBarberForDetail.phone || '—'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400 text-sm">مواعيد العمل</span>
+                <span className="text-white font-semibold">
+                  {selectedBarberForDetail.working_hours_start && selectedBarberForDetail.working_hours_end
+                    ? `${selectedBarberForDetail.working_hours_start.slice(0, 5)} - ${selectedBarberForDetail.working_hours_end.slice(0, 5)}`
+                    : '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400 text-sm">أيام الإجازة</span>
+                <span className="text-white font-semibold">
+                  {Array.isArray(selectedBarberForDetail.days_off) && selectedBarberForDetail.days_off.length > 0
+                    ? selectedBarberForDetail.days_off.map((d: number) => DAYS_LABELS[d]).filter(Boolean).join('، ')
+                    : '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400 text-sm">إجازة من</span>
+                <span className="text-white font-semibold">{selectedBarberForDetail.vacation_start || '—'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400 text-sm">إجازة إلى</span>
+                <span className="text-white font-semibold">{selectedBarberForDetail.vacation_end || '—'}</span>
+              </div>
+            </div>
+
+            {/* Shifts & pulses */}
+            <DoctorShiftPanel doctor={selectedBarberForDetail} />
+
+            {/* Appointment History */}
+            <div>
+              <h3 className="text-lg font-bold text-white mb-4">سجل المواعيد</h3>
+              {visibleDoctorHistory.length > 0 ? (
+                <div className="space-y-3 max-h-80 overflow-y-auto">
+                  {visibleDoctorHistory.map((t, idx) => {
+                    const serviceNames = getTransactionServiceNames(t)
+                    const patientName = t.client_name
+                    const paid = t.status !== 'pending'
+                    const bookingStatusLabel =
+                      t.status === 'completed' ? 'مكتملة'
+                      : t.status === 'pending' ? 'قيد الانتظار'
+                      : t.status === 'cancelled' ? 'ملغاة'
+                      : t.status || 'مكتملة'
+
+                    return (
+                      <div key={t.id || idx} className="bg-white/5 p-4 rounded-lg border border-white/10">
+                        <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
+                          <div className="flex items-center gap-2">
+                            <Calendar size={16} className="text-pink-400" />
+                            <span className="text-white font-semibold">{formatArabicDate(t.date)}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Clock size={16} className="text-pink-400" />
+                            <span className="text-gray-300">{formatArabicTime(t.time)}</span>
+                          </div>
+                        </div>
+
+                        {patientName && (
+                          <div className="flex items-center gap-2 text-sm mb-2">
+                            <User size={14} className="text-pink-400" />
+                            <span className="text-gray-400">العميل:</span>
+                            <span className="text-white font-semibold">{patientName}</span>
+                          </div>
+                        )}
+
+                        <div className="mb-2">
+                          {serviceNames.length === 1 ? (
+                            <p className="text-sm text-gray-200">{serviceNames[0]}</p>
+                          ) : serviceNames.length > 1 ? (
+                            <>
+                              <p className="text-sm text-gray-200 font-semibold">{serviceNames.length} خدمات</p>
+                              <ul className="mt-1 space-y-0.5">
+                                {serviceNames.map((s, i) => (
+                                  <li key={i} className="text-sm text-gray-300">• {s}</li>
+                                ))}
+                              </ul>
+                            </>
+                          ) : (
+                            <p className="text-sm text-gray-500">لا توجد خدمات</p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                          <span className="text-lg font-bold text-pink-400">{formatMoney(t.total)}</span>
+                          <div className="flex gap-2 flex-wrap">
+                            <Badge label={paid ? 'مدفوع' : 'غير مدفوع'} variant={paid ? 'success' : 'danger'} size="sm" />
+                            <Badge label={bookingStatusLabel} variant="info" size="sm" />
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-gray-400">
+                  <p>لا يوجد سجل مواعيد بعد</p>
+                </div>
+              )}
+
+              {/* Load more */}
+              {selectedDoctorTransactions.length > historyLimit && (
+                <button
+                  onClick={() => setHistoryLimit((prev) => prev + 20)}
+                  className="mt-3 w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-gray-300 text-sm hover:bg-white/10 transition"
+                >
+                  عرض المزيد ({selectedDoctorTransactions.length - historyLimit} متبقي)
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Delete Doctor Confirmation */}
+      <ConfirmDialog
+        isOpen={!!barberToDelete}
+        onClose={() => setBarberToDelete(null)}
+        onConfirm={handleConfirmDelete}
+        title="حذف الطبيب"
+        description="هل تريد حذف هذا الطبيب؟ سيتم إزالته من النظام ولا يمكن التراجع عن هذا الإجراء."
+        confirmText="حذف"
+        cancelText="إلغاء"
+        variant="danger"
+      />
     </div>
   )
 }

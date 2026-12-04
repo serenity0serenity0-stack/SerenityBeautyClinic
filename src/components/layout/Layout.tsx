@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
+import { ReadOnlyGuard } from '../ReadOnlyGuard'
 
 interface LayoutProps {
   children: React.ReactNode
@@ -17,7 +18,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, currentPath, onNavigat
   const activePath = currentPath || location.pathname
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-midnight via-[#0D1225] to-midnight dark:from-midnight dark:via-[#0D1225] dark:to-midnight">
+    <div className="min-h-screen app-shell">
+      <ReadOnlyGuard />
       <Header onMenuClick={() => setSidebarOpen(true)} />
       
       {/* Mobile Sidebar */}

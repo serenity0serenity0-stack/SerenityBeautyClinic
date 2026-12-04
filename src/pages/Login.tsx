@@ -5,8 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '@/hooks/useAuth'
+import { firstAllowedPage } from '@/lib/permissions'
 import { motion } from 'framer-motion'
-import { Mail, Lock, LogIn, Sparkles } from 'lucide-react'
+import { Mail, Lock, LogIn, Loader2 } from 'lucide-react'
+import logo from '../assets/serenity-logo.png'
 
 // Validation schema
 const loginSchema = z.object({
@@ -26,7 +28,7 @@ type LoginFormInputs = z.infer<typeof loginSchema>
  */
 export default function Login() {
   const navigate = useNavigate()
-  const { signIn, loading: authLoading, error: authError, role } = useAuth()
+  const { signIn, loading: authLoading, error: authError, role, permissions, logoutReason } = useAuth()
   const { t, i18n } = useTranslation()
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -42,7 +44,7 @@ export default function Login() {
 
   // Redirect if already logged in
   if (!authLoading && role) {
-    navigate('/dashboard', { replace: true })
+    navigate(firstAllowedPage(role, permissions), { replace: true })
     return null
   }
 
@@ -59,7 +61,7 @@ export default function Login() {
   return (
     <div
       dir={isRTL ? 'rtl' : 'ltr'}
-      className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-4 relative overflow-hidden"
+      className="force-dark min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-4 relative overflow-hidden"
     >
       {/* Animated background gradient - Pink theme */}
       <div className="absolute inset-0 overflow-hidden">
@@ -80,7 +82,7 @@ export default function Login() {
           className="absolute inset-0 opacity-5"
           style={{
             backgroundImage:
-              'linear-gradient(90deg, #EC4899 1px, transparent 1px), linear-gradient(0deg, #EC4899 1px, transparent 1px)',
+              'linear-gradient(90deg, rgba(205, 180, 219, 0.25) 1px, transparent 1px), linear-gradient(0deg, rgba(205, 180, 219, 0.25) 1px, transparent 1px)',
             backgroundSize: '50px 50px',
           }}
         />
@@ -96,14 +98,18 @@ export default function Login() {
         <div className="backdrop-blur-2xl bg-gradient-to-br from-white/15 via-white/5 to-white/10 border border-white/20 rounded-3xl p-12 shadow-2xl">
           {/* Header with Beauty Icon */}
           <div className="text-center mb-10">
-            {/* Sparkles Icon */}
+            {/* Logo */}
             <motion.div
               initial={{ opacity: 0, scale: 0 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.5, delay: 0.2 }}
-              className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-hot-pink/30 to-deep-pink/20 rounded-full mb-6 border border-hot-pink/50"
+              className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-hot-pink/30 to-deep-pink/20 rounded-full mb-6 border border-hot-pink/50"
             >
-              <Sparkles className="w-8 h-8 text-hot-pink" />
+              <img
+                src={logo}
+                alt={t('common.appName')}
+                className="w-14 h-14 object-contain rounded-full"
+              />
             </motion.div>
 
             {/* Title */}
@@ -124,6 +130,18 @@ export default function Login() {
               {t('common.login') || 'Sign in to your account'}
             </motion.p>
           </div>
+
+          {/* Force logout / session revocation message */}
+          {logoutReason && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="mb-6 p-4 bg-amber-500/20 border border-amber-400/50 rounded-xl backdrop-blur-sm"
+            >
+              <p className="text-amber-200 text-sm font-medium">{logoutReason}</p>
+            </motion.div>
+          )}
 
           {/* Error Message */}
           {authError && (
@@ -208,21 +226,16 @@ export default function Login() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.5 }}
-              whileHover={{ scale: 1.02, boxShadow: '0 20px 40px rgba(233, 30, 99, 0.3)' }}
+              whileHover={{ scale: 1.02, boxShadow: '0 20px 40px rgba(139, 92, 176, 0.35)' }}
               whileTap={{ scale: 0.98 }}
               type="submit"
               disabled={isSubmitting || authLoading}
-              className="w-full bg-gradient-to-r from-hot-pink via-rose-pink to-deep-pink hover:from-rose-pink hover:via-deep-pink hover:to-deep-pink text-white font-bold py-4 rounded-xl transition duration-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-hot-pink/30 border border-hot-pink/50"
+              className="w-full bg-gradient-to-r from-pink-600 via-pink-700 to-pink-800 hover:from-pink-700 hover:via-pink-800 hover:to-pink-800 text-white font-bold py-4 rounded-xl transition duration-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-pink-500/30 border border-pink-500/50"
             >
               {isSubmitting || authLoading ? (
                 <>
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                  >
-                    <LogIn className="w-5 h-5" />
-                  </motion.div>
-                  <span>{t('common.loading') || 'Loading...'}</span>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>{t('common.loading') || 'جاري تسجيل الدخول...'}</span>
                 </>
               ) : (
                 <>
