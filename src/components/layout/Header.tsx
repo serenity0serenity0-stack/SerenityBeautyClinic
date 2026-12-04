@@ -21,9 +21,11 @@ export const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const [showUserMenu, setShowUserMenu] = useState(false)
 
   const roleLabel =
-    role === 'cashier'
-      ? (t('settings.role_cashier') || 'Cashier')
-      : (t('settings.role_admin') || 'Admin')
+    role === 'viewer'
+      ? (t('settings.role_viewer') || 'View only')
+      : role === 'cashier'
+        ? (t('settings.role_cashier') || 'Cashier')
+        : (t('settings.role_admin') || 'Admin')
 
   const handleLogout = async () => {
     await signOut()

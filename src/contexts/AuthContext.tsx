@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/db/supabase'
 import { UserRole, normalizePermissions } from '@/lib/permissions'
+import { setReadOnly } from '@/lib/readOnly'
 
 export interface AuthUser {
   user: User | null
@@ -64,6 +65,7 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const normalizeRole = (raw: unknown): UserRole => {
   const value = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
   if (value === 'admin') return 'admin'
+  if (value === 'viewer') return 'viewer'
   if (value) return 'cashier'
   return null
 }
@@ -429,6 +431,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   )
 
   // Wire up signIn/signOut into state after they're defined
+  // View-only accounts: turn on the browser-side write block
+  setReadOnly(state.role === 'viewer')
+
   const value: AuthUser = {
     ...state,
     signIn: handleSignIn,

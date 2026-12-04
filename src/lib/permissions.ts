@@ -14,7 +14,13 @@ export const PAGE_KEYS = [
 
 export type PageKey = (typeof PAGE_KEYS)[number]
 
-export type UserRole = 'admin' | 'cashier' | null
+export type UserRole = 'admin' | 'cashier' | 'viewer' | null
+
+// Pages a view-only account can never be given (they only exist to change data)
+export const VIEWER_BLOCKED_PAGES: string[] = ['pos', 'settings']
+
+// Pages that can be granted to a view-only account
+export const VIEWER_PAGE_KEYS = PAGE_KEYS.filter(k => !VIEWER_BLOCKED_PAGES.includes(k))
 
 // Locale key for each page's display label (logs -> dailyLogs)
 export const PAGE_LABEL_KEYS: Record<PageKey, string> = {
@@ -49,13 +55,15 @@ export const DEFAULT_CASHIER_PAGES: PageKey[] = ['dashboard', 'pos', 'clients', 
 
 export function canAccess(role: UserRole, permissions: string[] | undefined | null, page: string): boolean {
   if (role === 'admin') return true
-  if (role !== 'cashier') return false
+  if (role === 'viewer' && VIEWER_BLOCKED_PAGES.includes(page)) return false
+  if (role !== 'cashier' && role !== 'viewer') return false
   return (permissions || []).includes(page)
 }
 
 export function firstAllowedPage(role: UserRole, permissions: string[] | undefined | null): string {
   if (role === 'admin') return '/dashboard'
   for (const key of PAGE_KEYS) {
+    if (!canAccess(role, permissions, key)) continue
     if ((permissions || []).includes(key)) return `/${key}`
   }
   return '/login'

@@ -5,7 +5,7 @@ import { supabase } from '@/db/supabase'
 import { GlassCard } from '../components/ui/GlassCard'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { Skeleton, UserRowSkeleton } from '../components/skeletons'
-import { PAGE_KEYS, PAGE_LABEL_KEYS, DEFAULT_CASHIER_PAGES } from '../lib/permissions'
+import { PAGE_KEYS, PAGE_LABEL_KEYS, DEFAULT_CASHIER_PAGES, VIEWER_PAGE_KEYS, VIEWER_BLOCKED_PAGES } from '../lib/permissions'
 import { motion } from 'framer-motion'
 import toast from 'react-hot-toast'
 import {
@@ -54,7 +54,7 @@ export const Settings: React.FC = () => {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [newRole, setNewRole] = useState<'admin' | 'cashier'>('cashier')
+  const [newRole, setNewRole] = useState<'admin' | 'cashier' | 'viewer'>('cashier')
   const [permissions, setPermissions] = useState<string[]>(DEFAULT_CASHIER_PAGES)
   const [creating, setCreating] = useState(false)
 
@@ -93,7 +93,7 @@ export const Settings: React.FC = () => {
       p_password: password,
       p_role: newRole,
       p_name: name.trim() || null,
-      p_permissions: newRole === 'admin' ? ['all'] : permissions,
+      p_permissions: newRole === 'admin' ? ['all'] : newRole === 'viewer' ? permissions.filter(k => !VIEWER_BLOCKED_PAGES.includes(k)) : permissions,
     })
     setCreating(false)
     if (error) {
@@ -151,7 +151,7 @@ export const Settings: React.FC = () => {
       p_user_id: u.auth_user_id,
       p_role: editRole,
       p_name: editName,
-      p_permissions: editRole === 'admin' ? ['all'] : editPerms,
+      p_permissions: editRole === 'admin' ? ['all'] : editRole === 'viewer' ? editPerms.filter(k => !VIEWER_BLOCKED_PAGES.includes(k)) : editPerms,
     })
     if (error) return toast.error(error.message)
     toast.success(t('settings.user_updated'))
@@ -228,21 +228,22 @@ export const Settings: React.FC = () => {
               <label className="block text-gray-300 text-sm mb-2">{t('settings.role')}</label>
               <select
                 value={newRole}
-                onChange={e => setNewRole(e.target.value as 'admin' | 'cashier')}
+                onChange={e => setNewRole(e.target.value as 'admin' | 'cashier' | 'viewer')}
                 className={`${inputClass} bg-slate-900`}
               >
                 <option value="cashier">{t('settings.role_cashier')}</option>
+                <option value="viewer">{t('settings.role_viewer')}</option>
                 <option value="admin">{t('settings.role_admin')}</option>
               </select>
             </div>
           </div>
 
-          {newRole === 'cashier' && (
+          {(newRole === 'cashier' || newRole === 'viewer') && (
             <div className="rounded-xl bg-white/5 border border-white/10 p-4">
               <p className="text-gray-300 text-sm mb-3 font-medium">{t('settings.permissions')}</p>
               <p className="text-gray-500 text-xs mb-3">{t('settings.permissions_hint')}</p>
               <div className="flex flex-wrap gap-2">
-                {PAGE_KEYS.map(key => {
+                {(newRole === 'viewer' ? VIEWER_PAGE_KEYS : PAGE_KEYS).map(key => {
                   const checked = permissions.includes(key)
                   return (
                     <button
@@ -329,7 +330,7 @@ export const Settings: React.FC = () => {
                                   : 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30'
                               }`}
                             >
-                              {u.role === 'admin' ? t('settings.role_admin') : t('settings.role_cashier')}
+                              {u.role === 'admin' ? t('settings.role_admin') : u.role === 'viewer' ? t('settings.role_viewer') : t('settings.role_cashier')}
                             </span>
                             <span
                               className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
@@ -528,16 +529,17 @@ const EditUserRow: React.FC<EditUserRowProps> = ({ u, onSave, onCancel }) => {
             className={`${inputClass} bg-slate-900`}
           >
             <option value="cashier">{t('settings.role_cashier')}</option>
+            <option value="viewer">{t('settings.role_viewer')}</option>
             <option value="admin">{t('settings.role_admin')}</option>
           </select>
         </div>
       </div>
 
-      {editRole === 'cashier' && (
+      {(editRole === 'cashier' || editRole === 'viewer') && (
         <div>
           <p className="text-gray-300 text-xs mb-2">{t('settings.permissions')}</p>
           <div className="flex flex-wrap gap-2">
-            {PAGE_KEYS.map(key => {
+            {(editRole === 'viewer' ? VIEWER_PAGE_KEYS : PAGE_KEYS).map(key => {
               const checked = editPerms.includes(key)
               return (
                 <button

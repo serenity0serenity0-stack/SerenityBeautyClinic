@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { shouldBlockRequest } from '@/lib/readOnly'
 
 // Get your Supabase URL and anon key from:
 // https://app.supabase.com/project/_/settings/api
@@ -9,7 +10,24 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   console.warn('⚠️ Supabase credentials not found. Please check your .env.local file.')
 }
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+// View-only accounts: block data-changing requests in the browser (see lib/readOnly.ts)
+const guardedFetch: typeof fetch = (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+  const method = init?.method || (typeof input === 'object' && 'method' in input ? input.method : 'GET')
+  if (shouldBlockRequest(url, method)) {
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({ message: 'View-only account: changes are not allowed', code: 'READ_ONLY' }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+  }
+  return fetch(input, init)
+}
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  global: { fetch: guardedFetch },
+})
 
 // Database type definitions
 export interface Client {

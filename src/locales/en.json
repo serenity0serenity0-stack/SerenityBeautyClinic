@@ -263,6 +263,7 @@
     "role": "Role",
     "role_admin": "Admin (full access)",
     "role_cashier": "Cashier",
+    "role_viewer": "View only",
     "permissions": "Page Permissions",
     "permissions_hint": "Select the pages the cashier can access",
     "admin_full_access": "Admins have access to all pages",
