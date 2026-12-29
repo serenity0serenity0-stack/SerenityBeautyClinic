@@ -12,6 +12,7 @@ import { useServiceVariants } from '../db/hooks/useServiceVariants'
 import { useBarbers } from '../db/hooks/useBarbers'
 import { useSales } from '../db/hooks/useSales'
 import { useBalanceData } from '../db/hooks/useBalanceData'
+import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../db/supabase'
 import { checkSubscriptionStatus } from '../utils/subscriptionChecker'
@@ -76,14 +77,14 @@ interface CompletedTransaction {
 }
 
 const categoryLabels: Record<string, string> = {
-  hair: 'الشعر',
-  skincare: 'العناية بالبشرة',
-  body: 'الجسم',
-  nails: 'الأظافر',
-  makeup: 'المكياج',
-  packages: 'الاشتراكات والباقات',
-  pulses: 'نبضات (Pulses)',
-  sessions: 'الجلسات',
+  hair: 'pos.cat_hair',
+  skincare: 'pos.cat_skincare',
+  body: 'pos.cat_body',
+  nails: 'pos.cat_nails',
+  makeup: 'pos.cat_makeup',
+  packages: 'pos.cat_packages',
+  pulses: 'pos.cat_pulses',
+  sessions: 'pos.cat_sessions',
 }
 
 const MAX_CART_QTY = 9999
@@ -131,6 +132,7 @@ const CartQtyInput: React.FC<{ value: number; onCommit: (n: number) => void }> =
 }
 
 export const POS: React.FC = () => {
+  const { t } = useTranslation()
   const { clinicId } = useAuth()
   const queryClient = useQueryClient()
   const { services, loading: servicesLoading } = useServices()
@@ -265,8 +267,8 @@ export const POS: React.FC = () => {
 
   const addToCart = (service: any, variant?: any) => {
     const name = variant
-      ? `${service.nameAr || service.name || 'خدمة'} - ${variant.name}`
-      : service.nameAr || service.name || 'خدمة'
+      ? `${service.nameAr || service.name || t('pos.service_fallback')} - ${variant.name}`
+      : service.nameAr || service.name || t('pos.service_fallback')
     const price = variant ? variant.price : service.price
 
     setCart((prev) => {
@@ -297,9 +299,9 @@ export const POS: React.FC = () => {
 
     const bal = balanceForVariant(service.id, variant?.id || null)
     if (bal && bal.remaining > 0) {
-      toast(`⚠️ العميل لديه رصيد متبقي: ${bal.remaining} ${bal.unit_label || ''}`)
+      toast(`⚠️ ${t('pos.toast_balance')}: ${bal.remaining} ${bal.unit_label || ''}`)
     } else {
-      toast.success('✅ تم اضافة الخدمة')
+      toast.success(`✅ ${t('pos.toast_added')}`)
     }
   }
 
@@ -327,26 +329,26 @@ export const POS: React.FC = () => {
 
     try {
       if (!selectedClient) {
-        toast.error('اختر العميل أولاً')
+        toast.error(t('pos.toast_choose_client'))
         return
       }
       if (cart.length === 0) {
-        toast.error('السلة فارغة')
+        toast.error(t('pos.toast_cart_empty'))
         return
       }
 
       const subStatus = await checkSubscriptionStatus(clinicId || '')
       if (!subStatus.isActive) {
         const messages: Record<string, string> = {
-          inactive: 'اشتراكك غير نشط. يرجى تفعيل الاشتراك',
-          suspended: 'تم إيقاف اشتراكك. يرجى التواصل مع الدعم',
-          expired: 'انتهى صلاحية اشتراكك. يرجى تجديد الاشتراك',
+          inactive: t('pos.sub_inactive'),
+          suspended: t('pos.sub_suspended'),
+          expired: t('pos.sub_expired'),
         }
-        toast.error(messages[subStatus.status] || 'اشتراكك غير صالح')
+        toast.error(messages[subStatus.status] || t('pos.sub_invalid'))
         return
       }
     } catch {
-      toast.error('فشل التحقق من صلاحية الاشتراك')
+      toast.error(t('pos.sub_check_failed'))
       return
     }
 
@@ -368,7 +370,7 @@ export const POS: React.FC = () => {
         markDone: markDoneNow,
       })
 
-      if (!result) throw new Error('فشلت عملية البيع')
+      if (!result) throw new Error(t('pos.toast_sale_failed'))
 
       const transactionId = result.transaction_id
       const invoiceNo = result.invoice_no
@@ -412,7 +414,7 @@ export const POS: React.FC = () => {
         payment_method,
       })
       setShowReceipt(true)
-      toast.success('✅ تمت العملية بنجاح!')
+      toast.success(`✅ ${t('pos.toast_sale_ok')}`)
 
       // Reset form
       setCart([])
@@ -423,7 +425,7 @@ export const POS: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['clients', clinicId] })
       appEmitter.emit('transaction:created', { total, date: dateStr })
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ')
+      toast.error(err.message || t('pos.toast_error'))
     } finally {
       setIsCheckingOut(false)
       checkoutLockRef.current = false
@@ -459,17 +461,17 @@ export const POS: React.FC = () => {
       {/* Header */}
       <div className="glass-dark border-b border-white/10 px-4 py-3 md:px-6 md:py-4 flex items-center justify-between z-20">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-white">💰 كاشير</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-white">💰 {t('pos.title')}</h1>
           <p className="text-xs text-gray-400 mt-1">
-            {selectedClient ? `${selectedClient.name} ✓` : 'لم يتم اختيار عميل'}
+            {selectedClient ? `${selectedClient.name} ✓` : t('pos.no_client')}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-gray-400 text-xs">الإجمالي</p>
+          <p className="text-gray-400 text-xs">{t('pos.total')}</p>
           <p className="text-3xl md:text-4xl font-bold text-pink-400">
             {total.toFixed(2)}
           </p>
-          <p className="text-xs text-gray-400">ج.م</p>
+          <p className="text-xs text-gray-400">{t('common.currency')}</p>
         </div>
       </div>
 
@@ -515,7 +517,7 @@ export const POS: React.FC = () => {
                         >
                           {b.service_name}: {b.remaining} {b.unit_label || ''}
                           {b.earliest_expiry ? ` ⏰ ${b.earliest_expiry}` : ''}
-                          {(b.expired_quantity || 0) > 0 && ` · ${b.expired_quantity} منتهي الصلاحية`}
+                          {(b.expired_quantity || 0) > 0 && ` · ${b.expired_quantity} ${t('pos.expired')}`}
                         </span>
                       ))}
                   </div>
@@ -528,7 +530,7 @@ export const POS: React.FC = () => {
                 className="w-full p-4 border-2 border-dashed border-pink-500/40 hover:border-pink-500 rounded-lg transition flex items-center justify-center gap-2 text-pink-400 font-bold text-center"
               >
                 <Search size={20} />
-                <span>اختر عميل</span>
+                <span>{t('pos.choose_client')}</span>
               </motion.button>
             )}
           </div>
@@ -536,7 +538,7 @@ export const POS: React.FC = () => {
           {/* Services Grid */}
           <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
             <h2 className="text-lg font-bold text-white sticky top-0 fade-top z-10">
-              📋 الخدمات
+              📋 {t('pos.services')}
             </h2>
 
             <Skeleton
@@ -554,7 +556,7 @@ export const POS: React.FC = () => {
               <div key={category}>
                 <h3 className="text-sm font-bold text-pink-400 mb-2 flex items-center gap-2">
                   <span className="w-1 h-4 bg-pink-500 rounded-full inline-block" />
-                  {categoryLabels[category] || category}
+                  {categoryLabels[category] ? t(categoryLabels[category]) : category}
                 </h3>
 
                 <div className="space-y-2">
@@ -619,24 +621,24 @@ export const POS: React.FC = () => {
                                     <span className="text-[10px] font-bold bg-purple-500/20 border border-purple-500/40 text-purple-300 rounded-full px-2 py-0.5">
                                       {service.package_quantity} {service.unit_label || ''}
                                       {(service.bonus_quantity || 0) > 0
-                                        ? ` + ${service.bonus_quantity} ${service.unit_label || ''} بونص`
+                                        ? ` + ${service.bonus_quantity} ${service.unit_label || ''} ${t('pos.bonus')}`
                                         : ''}
                                     </span>
                                   ) : null}
                                   {isPackage && service.expiry_value && service.expiry_unit ? (
                                     <span className="text-[10px] bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-full px-2 py-0.5">
-                                      ⏰ صالحة {service.expiry_value} {service.expiry_unit === 'days' ? 'يوم' : service.expiry_unit === 'weeks' ? 'أسبوع' : 'شهر'}
+                                      ⏰ {t('pos.valid_for')} {service.expiry_value} {service.expiry_unit === 'days' ? t('pos.unit_days') : service.expiry_unit === 'weeks' ? t('pos.unit_weeks') : t('pos.unit_months')}
                                     </span>
                                   ) : null}
                                   {variants.length > 0 && (
                                     <span className="text-[10px] text-pink-400">
-                                      📦 {variants.length} خيار متاح
+                                      📦 {t('pos.options_available', { value: variants.length })}
                                     </span>
                                   )}
                                   {bal && bal.remaining > 0 && (
                                     <span className="text-[10px] font-bold flex items-center gap-1 text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded-full px-2 py-0.5">
                                       <AlertTriangle size={10} />
-                                      لديه رصيد: {bal.remaining} {bal.unit_label || ''}
+                                      {t('pos.has_balance')}: {bal.remaining} {bal.unit_label || ''}
                                     </span>
                                   )}
                                 </div>
@@ -650,7 +652,7 @@ export const POS: React.FC = () => {
                                       setExpandedServiceId(isExpanded ? null : serviceId)
                                     }}
                                     className="p-2 hover:bg-white/10 rounded-lg transition flex-shrink-0"
-                                    aria-label="عرض الخيارات"
+                                    aria-label={t('pos.show_options')}
                                   >
                                     {isExpanded ? (
                                       <ChevronUp size={20} className="text-pink-400" />
@@ -668,11 +670,11 @@ export const POS: React.FC = () => {
                                     whileTap={{ scale: 0.95 }}
                                     className="px-3 py-1.5 bg-pink-600 hover:bg-pink-500 text-white text-sm font-bold rounded-lg transition flex-shrink-0"
                                   >
-                                    + أضف
+                                    + {t('pos.add')}
                                   </motion.button>
                                 )}
                                 {variants.length === 0 && (
-                                  <p className="text-pink-400 font-bold text-sm">{service.price} ج.م</p>
+                                  <p className="text-pink-400 font-bold text-sm">{service.price} {t('common.currency')}</p>
                                 )}
                               </div>
                             </div>
@@ -700,18 +702,18 @@ export const POS: React.FC = () => {
                                   >
                                     <div className="flex-1 min-w-0">
                                       <p className="text-white text-sm truncate">{variant.name}</p>
-                                      <p className="text-xs text-gray-400">⏱️ {variant.duration || 30} دقيقة</p>
+                                      <p className="text-xs text-gray-400">⏱️ {variant.duration || 30} {t('pos.minutes')}</p>
                                       {(variant.service_type === 'package' || variant.service_type == null && isPackage) && (variant.package_quantity || (isPackage && service.package_quantity)) ? (
                                         <p className="text-[10px] text-purple-300 mt-0.5">
                                           {variant.package_quantity ?? service.package_quantity} {variant.unit_label || service.unit_label || ''}
                                           {((variant.bonus_quantity ?? service.bonus_quantity) || 0) > 0
-                                            ? ` + ${variant.bonus_quantity ?? service.bonus_quantity} بونص`
+                                            ? ` + ${variant.bonus_quantity ?? service.bonus_quantity} ${t('pos.bonus')}`
                                             : ''}
                                         </p>
                                       ) : null}
                                     </div>
                                     <p className="text-pink-400 font-bold text-sm ml-2 flex-shrink-0">
-                                      {variant.price} ج.م
+                                      {variant.price} {t('common.currency')}
                                     </p>
                                   </motion.button>
                                 ))}
@@ -727,7 +729,7 @@ export const POS: React.FC = () => {
             ))}
 
             {services.length === 0 && (
-              <p className="text-center text-gray-500 py-10">لا توجد خدمات - أضف الخدمات من صفحة الخدمات</p>
+              <p className="text-center text-gray-500 py-10">{t('pos.no_services')}</p>
             )}
             </div>
             </Skeleton>
@@ -742,9 +744,9 @@ export const POS: React.FC = () => {
         >
           {/* Cart Header */}
           <div className="flex items-center justify-between sticky top-0 fade-top -mx-4 md:-mx-6 px-4 md:px-6 py-2">
-            <h2 className="text-lg md:text-xl font-bold text-white">🛒 السلة</h2>
+            <h2 className="text-lg md:text-xl font-bold text-white">🛒 {t('pos.cart')}</h2>
             <span className="text-sm font-semibold bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 px-3 py-1 rounded-full">
-              {cart.length} صنف
+              {t('pos.items', { value: cart.length })}
             </span>
           </div>
 
@@ -757,7 +759,7 @@ export const POS: React.FC = () => {
                   animate={{ opacity: 1 }}
                   className="h-full flex items-center justify-center"
                 >
-                  <p className="text-gray-500 text-center text-sm">السلة فارغة حالياً</p>
+                  <p className="text-gray-500 text-center text-sm">{t('pos.cart_empty')}</p>
                 </motion.div>
               ) : (
                 cart.map((item) => (
@@ -772,7 +774,7 @@ export const POS: React.FC = () => {
                       <div className="flex-1 min-w-0">
                         <p className="text-white text-sm font-semibold truncate">{item.name}</p>
                         <p className="text-pink-400 font-bold text-sm">
-                          {item.unit_price} ج.م {item.quantity > 1 ? `× ${item.quantity}` : ''}
+                          {item.unit_price} {t('common.currency')} {item.quantity > 1 ? `× ${item.quantity}` : ''}
                         </p>
                       </div>
                       <motion.button
@@ -787,7 +789,7 @@ export const POS: React.FC = () => {
 
                     {/* Quantity stepper */}
                     <div className="flex items-center gap-2 mt-2">
-                      <span className="text-[10px] text-gray-400 ml-auto">الكمية</span>
+                      <span className="text-[10px] text-gray-400 ml-auto">{t('pos.qty')}</span>
                       <motion.button
                         onClick={() => changeQty(item.key, 1)}
                         whileTap={{ scale: 0.9 }}
@@ -822,13 +824,13 @@ export const POS: React.FC = () => {
               className="space-y-3 border-t border-white/10 pt-4 sticky bottom-0 fade-bottom -mx-4 md:-mx-6 px-4 md:px-6 py-4"
             >
               <div className="flex justify-between pt-2 border-t border-white/10">
-                <span className="text-white font-bold">الإجمالي</span>
+                <span className="text-white font-bold">{t('pos.total')}</span>
                 <span className="text-2xl font-bold text-pink-400">{total.toFixed(2)}</span>
               </div>
 
               {/* Service completion status */}
               <div className="space-y-1.5">
-                <span className="text-xs text-gray-400">حالة الخدمة</span>
+                <span className="text-xs text-gray-400">{t('pos.service_status')}</span>
                 <div className="grid grid-cols-2 gap-2">
                   <motion.button
                     onClick={() => setMarkDoneNow(true)}
@@ -839,7 +841,7 @@ export const POS: React.FC = () => {
                         : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
                     }`}
                   >
-                    🛠️ تتم الآن
+                    🛠️ {t('pos.done_now')}
                   </motion.button>
                   <motion.button
                     onClick={() => setMarkDoneNow(false)}
@@ -850,12 +852,12 @@ export const POS: React.FC = () => {
                         : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
                     }`}
                   >
-                    📅 لاحقاً للرصيد
+                    📅 {t('pos.later_credit')}
                   </motion.button>
                 </div>
                 {!markDoneNow && (
                   <p className="text-[11px] text-amber-300/80 leading-relaxed">
-                    ستُحفظ الفاتورة غير مكتملة ويمكنك اعتمادها كمكتملة من صفحة العميل عند تنفيذ الخدمة
+                    {t('pos.later_hint')}
                   </p>
                 )}
               </div>
