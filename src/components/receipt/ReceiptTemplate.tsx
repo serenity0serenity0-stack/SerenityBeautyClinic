@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatMoney as formatMoneyShared } from '@/utils/formatCurrency'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '@/db/supabase'
 
@@ -30,20 +32,17 @@ interface ReceiptProps {
 }
 
 const paymentMethodMap: Record<string, string> = {
-  cash: 'نقداً',
-  card: 'بطاقة بنكية',
-  wallet: 'محفظة إلكترونية',
+  cash: 'receipt.cash',
+  card: 'receipt.card',
+  wallet: 'receipt.wallet',
 }
 
-const formatMoney = (amount: number): string =>
-  `${amount.toLocaleString('en-EG', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} ج.م`
+const formatMoney = (amount: number, language: string): string =>
+  formatMoneyShared(amount, language)
 
-const formatArabicDate = (date: string): string => {
+const formatArabicDate = (date: string, language: string): string => {
   try {
-    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+    return new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
       day: '2-digit',
       month: 'long',
       year: 'numeric',
@@ -53,11 +52,11 @@ const formatArabicDate = (date: string): string => {
   }
 }
 
-const formatArabicTime = (time: string): string => {
+const formatArabicTime = (time: string, t: (k: string) => string): string => {
   const parts = time.split(':')
   if (parts.length < 2) return time
   let hours = parseInt(parts[0], 10)
-  const suffix = hours >= 12 ? 'مساءً' : 'صباحاً'
+  const suffix = hours >= 12 ? t('receipt.pm') : t('receipt.am')
   hours = hours % 12 || 12
   return `${String(hours).padStart(2, '0')}:${parts[1]} ${suffix}`
 }
@@ -83,6 +82,7 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
     },
     ref
   ) => {
+    const { t, i18n } = useTranslation()
     const { clinicId } = useAuth()
     const [shopName, setShopName] = useState('Serenity Beauty Clinic')
     const [shopPhone, setShopPhone] = useState('')
@@ -159,7 +159,7 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
           background: '#ffffff',
           color: '#000000',
           fontFamily: "'Cairo', 'Segoe UI', 'Tahoma', Arial, sans-serif",
-          direction: 'rtl',
+          direction: i18n.language === 'ar' ? 'rtl' : 'ltr',
           textAlign: 'right',
           fontSize: '11px',
           lineHeight: '1.4',
@@ -186,14 +186,14 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
             />
           )}
           <div style={{ fontSize: '16px', fontWeight: '800', lineHeight: '1.3' }}>{shopName}</div>
-          <div style={{ fontSize: '13px', fontWeight: '700', marginTop: '4px' }}>إيصال ضريبي مبسط</div>
+          <div style={{ fontSize: '13px', fontWeight: '700', marginTop: '4px' }}>{t('receipt.tax_receipt')}</div>
           <div style={{ fontSize: '10px', marginTop: '2px' }}>
-            {formatArabicDate(date)} • {formatArabicTime(time)}
+            {formatArabicDate(date, i18n.language)} • {formatArabicTime(time, t)}
           </div>
-          {taxNumber && <div style={{ fontSize: '10px' }}>الرقم الضريبي: {taxNumber}</div>}
+          {taxNumber && <div style={{ fontSize: '10px' }}>{t('receipt.tax_number')} {taxNumber}</div>}
           {invoiceNo && (
             <div style={{ fontSize: '12px', fontWeight: '800', marginTop: '2px' }}>
-              رقم الفاتورة: {invoiceNo}
+              {t('receipt.invoice_no')} {invoiceNo}
             </div>
           )}
         </div>
@@ -203,18 +203,18 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
         {/* Customer / Doctor */}
         <div style={{ marginBottom: '4px' }}>
           <div style={rowSpace}>
-            <span style={{ color: '#555555' }}>العميل</span>
+            <span style={{ color: '#555555' }}>{t('receipt.client')}</span>
             <span style={{ fontWeight: '700' }}>{client_name}</span>
           </div>
           {client_phone && (
             <div style={rowSpace}>
-              <span style={{ color: '#555555' }}>الهاتف</span>
+              <span style={{ color: '#555555' }}>{t('receipt.phone')}</span>
               <span>{client_phone}</span>
             </div>
           )}
           {barber_name && (
             <div style={rowSpace}>
-              <span style={{ color: '#555555' }}>الطبيب</span>
+              <span style={{ color: '#555555' }}>{t('receipt.doctor')}</span>
               <span style={{ fontWeight: '700' }}>{barber_name}</span>
             </div>
           )}
@@ -226,10 +226,10 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px', marginBottom: '4px' }}>
           <thead>
             <tr>
-              <th style={{ textAlign: 'right', fontWeight: '700', paddingBottom: '2px' }}>الخدمة</th>
-              <th style={{ textAlign: 'center', fontWeight: '700', paddingBottom: '2px' }}>الكمية</th>
-              <th style={{ textAlign: 'center', fontWeight: '700', paddingBottom: '2px' }}>السعر</th>
-              <th style={{ textAlign: 'left', fontWeight: '700', paddingBottom: '2px' }}>الإجمالي</th>
+              <th style={{ textAlign: 'right', fontWeight: '700', paddingBottom: '2px' }}>{t('receipt.col_service')}</th>
+              <th style={{ textAlign: 'center', fontWeight: '700', paddingBottom: '2px' }}>{t('receipt.col_qty')}</th>
+              <th style={{ textAlign: 'center', fontWeight: '700', paddingBottom: '2px' }}>{t('receipt.col_price')}</th>
+              <th style={{ textAlign: 'left', fontWeight: '700', paddingBottom: '2px' }}>{t('receipt.col_total')}</th>
             </tr>
           </thead>
           <tbody>
@@ -241,14 +241,14 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
                     {item.name}
                     {(item.bonusQuantity || 0) > 0 && (
                       <div style={{ fontSize: '9px', color: '#555555', fontWeight: '600' }}>
-                        + {item.bonusQuantity} {item.unitLabel || ''} بونص أُضيفت للرصيد
+                        + {t('receipt.bonus_added', { count: item.bonusQuantity, unit: item.unitLabel || '' })}
                       </div>
                     )}
                   </td>
                   <td style={{ textAlign: 'center', padding: '1px 0' }}>{qty}</td>
-                  <td style={{ textAlign: 'center', padding: '1px 0' }}>{formatMoney(item.price)}</td>
+                  <td style={{ textAlign: 'center', padding: '1px 0' }}>{formatMoney(item.price, i18n.language)}</td>
                   <td style={{ textAlign: 'left', padding: '1px 0', fontWeight: '700', whiteSpace: 'nowrap' }}>
-                    {formatMoney(item.price * qty)}
+                    {formatMoney(item.price * qty, i18n.language)}
                   </td>
                 </tr>
               )
@@ -261,19 +261,19 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
         {/* Totals */}
         <div style={{ fontSize: '10px', marginBottom: '2px' }}>
           <div style={rowSpace}>
-            <span style={{ color: '#555555' }}>المجموع</span>
-            <span>{formatMoney(subtotal)}</span>
+            <span style={{ color: '#555555' }}>{t('receipt.subtotal')}</span>
+            <span>{formatMoney(subtotal, i18n.language)}</span>
           </div>
           {discountAmount > 0 && (
             <div style={{ ...rowSpace, color: '#c41e3a' }}>
-              <span style={{ color: '#555555' }}>الخصم {discountLabel && `(${discountLabel})`}</span>
-              <span>-{formatMoney(discountAmount)}</span>
+              <span style={{ color: '#555555' }}>{t('receipt.discount')} {discountLabel && `(${discountLabel})`}</span>
+              <span>-{formatMoney(discountAmount, i18n.language)}</span>
             </div>
           )}
           {tax > 0 && (
             <div style={rowSpace}>
-              <span style={{ color: '#555555' }}>الضريبة</span>
-              <span>{formatMoney(tax)}</span>
+              <span style={{ color: '#555555' }}>{t('receipt.tax')}</span>
+              <span>{formatMoney(tax, i18n.language)}</span>
             </div>
           )}
         </div>
@@ -289,24 +289,24 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
             padding: '2px 0',
           }}
         >
-          الإجمالي: {formatMoney(total)}
+          {t('receipt.total')} {formatMoney(total, i18n.language)}
         </div>
 
         <div style={divider} />
 
         <div style={{ textAlign: 'center', fontSize: '10px', marginBottom: '6px' }}>
-          <span style={{ color: '#555555' }}>طريقة الدفع: </span>
-          <span style={{ fontWeight: '700' }}>{paymentMethodMap[payment_method] || payment_method}</span>
+          <span style={{ color: '#555555' }}>{t('receipt.payment_method')} </span>
+          <span style={{ fontWeight: '700' }}>{paymentMethodMap[payment_method] ? t(paymentMethodMap[payment_method]) : payment_method}</span>
         </div>
 
         <div style={divider} />
 
         {/* Footer */}
         <div style={{ textAlign: 'center', fontSize: '11px', fontWeight: '700', marginBottom: '2px' }}>
-          شكراً لكم على ثقتكم 🙏
+          {t('receipt.thanks')}
         </div>
         <div style={{ textAlign: 'center', fontSize: '10px', marginBottom: '4px' }}>
-          نتطلع لخدمتكم مرة أخرى
+          {t('receipt.thanks_again')}
         </div>
 
         {(shopPhone || shopAddress) && (
