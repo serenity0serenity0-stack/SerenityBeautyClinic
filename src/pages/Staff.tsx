@@ -7,7 +7,7 @@ import { Badge } from '../components/ui/Badge'
 import { useBarbers } from '../db/hooks/useBarbers'
 import { useTransactions } from '../db/hooks/useTransactions'
 import { useAuth } from '../hooks/useAuth'
-import { distinctClientCount, isCountableTransaction } from '../utils/counting'
+import { distinctClientCount, isDelivered } from '../utils/counting'
 import { motion } from 'framer-motion'
 import { Trash2, Edit2, Plus, DollarSign, Users, TrendingUp, UserX, Calendar, Clock, User } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -68,7 +68,7 @@ export const Staff: React.FC = () => {
 
     barbers.forEach(barber => {
       const barberTransactions = transactions.filter(
-        t => t.barber_id === barber.id && String(t.date).startsWith(selectedMonth) && isCountableTransaction(t)
+        t => t.barber_id === barber.id && String(t.date).startsWith(selectedMonth)
       )
 
       // All unique clients in the selected month (a walk-in is not a client)
@@ -267,7 +267,8 @@ export const Staff: React.FC = () => {
   }
 
   const totalMonthlyRevenue = Object.values(staffStats).reduce((sum, s) => sum + s.monthlyRevenue, 0)
-  const monthTransactionCount = transactions.filter(t => String(t.date).startsWith(selectedMonth) && isCountableTransaction(t)).length
+  // "عمليات الشهر" counts delivered services; the revenue beside it counts money.
+  const monthTransactionCount = transactions.filter(t => String(t.date).startsWith(selectedMonth) && isDelivered(t)).length
   const activeBarbers = barbers.filter(b => b.active).length
 
   const selectedDoctorTransactions = selectedBarberForDetail?.id
@@ -277,7 +278,7 @@ export const Staff: React.FC = () => {
     : []
   const visibleDoctorHistory = selectedDoctorTransactions.slice(0, historyLimit)
   const doctorMonthRevenue = selectedDoctorTransactions
-    .filter((t) => String(t.date).startsWith(selectedMonth) && isCountableTransaction(t))
+    .filter((t) => String(t.date).startsWith(selectedMonth))
     .reduce((sum, t) => sum + (t.total || 0), 0)
 
   return (

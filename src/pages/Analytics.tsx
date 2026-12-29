@@ -227,6 +227,7 @@ export const Analytics: React.FC = () => {
           valueClass={model.totals.net >= 0 ? 'text-emerald-400' : 'text-red-400'}
         />
         <KpiCard label={t('analytics.total_transactions')} value={formatCount(model.totals.invoices, language)} />
+        <KpiCard label={t('analytics.delivered')} value={formatCount(model.totals.delivered, language)} />
         <KpiCard label={t('analytics.unique_clients')} value={formatCount(model.totals.clients, language)} />
         <KpiCard label={t('analytics.average_ticket')} value={formatMoney(model.totals.avgTicket, language)} />
       </div>

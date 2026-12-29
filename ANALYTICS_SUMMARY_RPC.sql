@@ -35,10 +35,10 @@ with tx as (
     -- matches parseHour() in the app: "9:05", "09:05" and ISO timestamps
     substring(t.time from '(\d{1,2}):\d{2}')::int as hour
   from public.transactions t
+  -- Every invoice is money taken (payment happens at the sale); is_completed
+  -- only records whether the service was delivered. Do not filter it here.
   where t.clinic_id = p_clinic_id
     and t.date::date between p_from and p_to
-    and coalesce(t.is_completed, true) = true
-    and coalesce(t.status, '') <> 'pending'
 ),
 ex as (
   select e.amount::numeric as amount, coalesce(e.category, 'other') as category
@@ -87,9 +87,10 @@ expense_categories as (
 select jsonb_build_object(
   'totals', (
     select jsonb_build_object(
-      'revenue',  coalesce(sum(total), 0),
-      'invoices', count(*),
-      'clients',  count(distinct client_id)
+      'revenue',   coalesce(sum(total), 0),
+      'invoices',  count(*),
+      'delivered', count(*) filter (where coalesce(is_completed, true)),
+      'clients',   count(distinct client_id)
     ) from tx
   ),
   'daily', coalesce(

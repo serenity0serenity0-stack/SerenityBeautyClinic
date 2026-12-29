@@ -9,7 +9,7 @@ import { useTransactions } from '../db/hooks/useTransactions'
 import { useExpenses } from '../db/hooks/useExpenses'
 import { appEmitter } from '../utils/eventEmitter'
 import { getEgyptDateString, getEgyptFormattedDateTime } from '../utils/egyptTime'
-import { dayOf, distinctClientCount, isCountableTransaction } from '../utils/counting'
+import { dayOf, distinctClientCount } from '../utils/counting'
 import { useAuth } from '../hooks/useAuth'
 import { motion } from 'framer-motion'
 import { TrendingUp, TrendingDown, Users, DollarSign, RefreshCw } from 'lucide-react'
@@ -74,15 +74,15 @@ export const Dashboard: React.FC = () => {
       return String(t.date).slice(0, 10) === today
     })
 
-    // Only completed invoices count toward revenue or toward a client.
-    const paidToday = todayTx.filter(isCountableTransaction)
-    const revenue = paidToday.reduce((sum, t) => sum + (Number(t.total) || 0), 0)
-    const todayClients = distinctClientCount(paidToday)
+    // Every invoice is money taken; is_completed only records whether the
+    // service was delivered. A row with no client is still not a client.
+    const revenue = todayTx.reduce((sum, t) => sum + (Number(t.total) || 0), 0)
+    const todayClients = distinctClientCount(todayTx)
     const monthTx = transactions.filter((t) => {
       if (!t || !t.date) return false
       return String(t.date).slice(0, 10).startsWith(currentMonth)
     })
-    const monthlyClients = distinctClientCount(monthTx.filter(isCountableTransaction))
+    const monthlyClients = distinctClientCount(monthTx)
 
     setTodayRevenue(revenue)
     setTodayClients(todayClients)

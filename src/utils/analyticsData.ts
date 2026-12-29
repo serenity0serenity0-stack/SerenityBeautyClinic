@@ -12,13 +12,16 @@
  */
 import type { Expense, Transaction } from '@/db/supabase'
 import { eachDay, weekdayOf } from './analyticsRange'
-import { isCountableTransaction } from './counting'
+import { countsAsRevenue, distinctClientCount, isDelivered } from './counting'
 
 export interface Totals {
   revenue: number
   expenses: number
   net: number
+  /** Every invoice: payment is taken at the sale. */
   invoices: number
+  /** Invoices whose service was actually performed. */
+  delivered: number
   clients: number
   avgTicket: number
 }
@@ -72,7 +75,8 @@ const toNumber = (value: unknown): number => {
  * `pending` status is an invoice that has not been settled. Both used to be
  * included, which inflated revenue, net profit and the average ticket.
  */
-export const isCountable = isCountableTransaction
+/** An invoice whose service has been performed. */
+export const isCountable = isDelivered
 
 /** Hours 0-23 from any stored time format ("9:05", "09:05", ISO timestamp). */
 export const parseHour = (time?: string | null): number | null => {
@@ -88,6 +92,7 @@ const emptyTotals = (): Totals => ({
   expenses: 0,
   net: 0,
   invoices: 0,
+  delivered: 0,
   clients: 0,
   avgTicket: 0,
 })
@@ -139,25 +144,26 @@ export const buildModel = ({ transactions, expenses, from, to }: BuildModelInput
   const rangeTransactions = transactions.filter((tx) => inRange(tx.date))
   const rangeExpenses = expenses.filter((ex) => inRange(ex.date))
 
-  const paid = rangeTransactions.filter(isCountable)
-  const revenue = paid.reduce((sum, tx) => sum + toNumber(tx.total), 0)
+  // Money: every invoice. Work: only the delivered ones. See counting.ts.
+  const money = rangeTransactions.filter(countsAsRevenue)
+  const deliveredCount = rangeTransactions.filter(isDelivered).length
+  const revenue = money.reduce((sum, tx) => sum + toNumber(tx.total), 0)
   const expenseTotal = rangeExpenses.reduce((sum, ex) => sum + toNumber(ex.amount), 0)
-  const clients = new Set(
-    paid.map((tx) => tx.client_id).filter((id): id is string => Boolean(id)),
-  ).size
+  const clients = distinctClientCount(money)
 
   const totals: Totals = {
     revenue,
     expenses: expenseTotal,
     net: revenue - expenseTotal,
-    invoices: paid.length,
+    invoices: money.length,
+    delivered: deliveredCount,
     clients,
-    avgTicket: paid.length > 0 ? revenue / paid.length : 0,
+    avgTicket: money.length > 0 ? revenue / money.length : 0,
   }
 
   // Revenue per day, zero-filled across the range so the line has no gaps.
   const revenueByDay = new Map<string, { revenue: number; invoices: number }>()
-  for (const tx of paid) {
+  for (const tx of money) {
     const day = String(tx.date ?? '').slice(0, 10)
     if (!day) continue
     const bucket = revenueByDay.get(day) ?? { revenue: 0, invoices: 0 }
@@ -180,13 +186,13 @@ export const buildModel = ({ transactions, expenses, from, to }: BuildModelInput
 
   const payments = withPercent(
     sortByAmount(
-      [...groupSlices(paid, (tx) => tx.payment_method ?? 'unspecified', (tx) => toNumber(tx.total)).values()],
+      [...groupSlices(money, (tx) => tx.payment_method ?? 'unspecified', (tx) => toNumber(tx.total)).values()],
     ),
     revenue,
   )
 
   const serviceRows: Slice[] = []
-  for (const tx of paid) {
+  for (const tx of money) {
     const items = Array.isArray(tx.items) ? tx.items : []
     if (items.length === 0) {
       const label = (tx.description || '').trim()
@@ -223,13 +229,13 @@ export const buildModel = ({ transactions, expenses, from, to }: BuildModelInput
 
   const staff = withPercent(
     sortByAmount(
-      [...groupSlices(paid, (tx) => tx.barber_name ?? 'unspecified', (tx) => toNumber(tx.total)).values()],
+      [...groupSlices(money, (tx) => tx.barber_name ?? 'unspecified', (tx) => toNumber(tx.total)).values()],
     ),
     revenue,
   )
 
   const hourMap = new Map<string, HourCell>()
-  for (const tx of paid) {
+  for (const tx of money) {
     const hour = parseHour(tx.time)
     const day = String(tx.date ?? '').slice(0, 10)
     if (hour === null || !day) continue
@@ -266,7 +272,7 @@ export interface SummarySliceRow {
 }
 
 export interface AnalyticsSummaryResponse {
-  totals?: { revenue?: number; invoices?: number; clients?: number }
+  totals?: { revenue?: number; invoices?: number; clients?: number; delivered?: number }
   daily?: Array<{ date: string; revenue?: number; invoices?: number }>
   expenses?: { total?: number; by_category?: SummarySliceRow[] }
   payments?: SummarySliceRow[]
@@ -298,6 +304,7 @@ export const modelFromSummary = (
     expenses: expenseTotal,
     net: revenue - expenseTotal,
     invoices,
+    delivered: toNumber(summary.totals?.delivered),
     clients: toNumber(summary.totals?.clients),
     avgTicket: invoices > 0 ? revenue / invoices : 0,
   }

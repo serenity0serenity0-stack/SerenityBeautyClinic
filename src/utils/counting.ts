@@ -1,15 +1,28 @@
 /**
  * One rule for "does this row count?", used by every page that shows money or
- * clients. Two mistakes were being made in different places:
- *   - unpaid invoices (is_completed === false, or status 'pending') were added
- *     to revenue and to the average ticket;
- *   - `new Set(rows.map(r => r.client_id)).size` counted a missing client as a
- *     client, so every walk-in inflated the count by one.
+ * clients.
+ *
+ * What the data actually means (traced through complete_sale in
+ * COMPLETE_SALE_CREATOR_MIGRATION.sql):
+ *   - Payment is always taken at the sale. Every transaction is written with
+ *     status 'completed' and a payment_method. There is no unpaid invoice.
+ *   - is_completed = false means the sessions are not delivered yet: either the
+ *     cashier chose "لاحقاً للرصيد", or the sale created a package with unused
+ *     sessions. The money is already in.
+ * So money and work are two different questions:
+ *   countsAsRevenue  - every transaction (the money was taken)
+ *   isDelivered      - is_completed !== false (the service was performed)
+ * Conflating them understated the clinic's income.
  */
 import type { Transaction } from '@/db/supabase'
 
-export const isCountableTransaction = (tx: Pick<Transaction, 'is_completed' | 'status'>): boolean =>
-  tx.is_completed !== false && tx.status !== 'pending'
+/** Every sale is money taken; kept as a named rule so no page filters it out. */
+export const countsAsRevenue = (tx: Pick<Transaction, 'total'>): boolean =>
+  Number.isFinite(Number(tx.total))
+
+/** The service was actually performed (not a package waiting to be used). */
+export const isDelivered = (tx: Pick<Transaction, 'is_completed'>): boolean =>
+  tx.is_completed !== false
 
 /** The calendar day of a stored date, whatever the column holds. */
 export const dayOf = (value: unknown): string => String(value ?? '').slice(0, 10)
