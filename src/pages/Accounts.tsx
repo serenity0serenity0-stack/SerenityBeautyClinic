@@ -3,9 +3,10 @@ import { useAuth } from '../hooks/useAuth'
 import { useTransactions } from '../db/hooks/useTransactions'
 import { useServices } from '../db/hooks/useServices'
 import { supabase } from '../db/supabase'
-import { formatCurrency } from '../utils/formatCurrency'
+import { formatMoney } from '../utils/formatCurrency'
 import { Search } from 'lucide-react'
 import { Card } from '../components/ui/ds/Card'
+import { useTranslation } from 'react-i18next'
 
 const ADMIN_ID = '9bf6605a-db64-4024-9245-f23ef16cae37'
 
@@ -32,6 +33,7 @@ export const Accounts: React.FC = () => {
   const pageSize = 20
 
   const [sessions, setSessions] = useState<any[]>([])
+  const { t, i18n } = useTranslation()
   const { transactions } = useTransactions({ dateFrom, dateTo })
   const { services } = useServices()
 
@@ -90,17 +92,17 @@ export const Accounts: React.FC = () => {
     return m
   }, [services])
 
-  const serviceNames = (t: any): string => {
-    const items = Array.isArray(t?.items) ? t.items : []
+  const serviceNames = (tx: any): string => {
+    const items = Array.isArray(tx?.items) ? tx.items : []
     const names = items.map((i: any) => serviceMap[i?.service_id] || i?.name || i?.service_id).filter(Boolean)
-    return names.length ? names.join('، ') : (t?.description || '—')
+    return names.length ? names.join(i18n.language === 'ar' ? '، ' : ', ') : (tx?.description || '—')
   }
 
   const nameOf = (uid: string | null) => {
-    if (!uid) return 'حساب غير معروف'
+    if (!uid) return t('accounts.unknown_account')
     const a = accounts.find((x) => x.auth_user_id === uid || x.id === uid)
     if (a) return a.name || a.email || uid.slice(0, 8)
-    return 'حساب غير معروف'
+    return t('accounts.unknown_account')
   }
 
   const roleAccountIds = roleFilter === 'all'
@@ -154,7 +156,7 @@ export const Accounts: React.FC = () => {
       map[a.auth_user_id] = { name: a.name || a.email || a.auth_user_id.slice(0, 8), uid: a.auth_user_id, email: a.email, role: a.role, count: 0, total: 0, sessions: 0 }
     }
     if (filteredTx.some((t: any) => !t.created_by)) {
-      map['unknown'] = { name: 'حساب غير معروف', uid: 'unknown', email: null, role: null, count: 0, total: 0, sessions: 0 }
+      map['unknown'] = { name: t('accounts.unknown_account'), uid: 'unknown', email: null, role: null, count: 0, total: 0, sessions: 0 }
     }
     for (const r of dailyRows) {
       if (!map[r.uid]) map[r.uid] = { name: r.account, uid: r.uid, email: null, role: null, count: 0, total: 0, sessions: 0 }
@@ -182,7 +184,7 @@ export const Accounts: React.FC = () => {
     return (
       <div className="min-h-screen py-6">
         <Card>
-          <p className="text-red-400">غير مصرح: هذه الصفحة متاحة للمدير فقط.</p>
+          <p className="text-red-400">{t('accounts.unauthorized')}</p>
         </Card>
       </div>
     )
@@ -192,18 +194,18 @@ export const Accounts: React.FC = () => {
 
   return (
     <div className="min-h-screen py-6 space-y-6">
-      <h1 className="ds-page-title">أكونتات</h1>
+      <h1 className="ds-page-title">{t('accounts.title')}</h1>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'إجمالي الأكونتات', value: accounts.length },
-          { label: 'الأكونتات النشطة', value: activeAccounts },
-          { label: 'إجمالي جلسات الدخول', value: totalSessions },
-          { label: 'إجمالي المعاملات', value: totalTx },
-          { label: 'إجمالي قيمة المعاملات', value: formatCurrency(totalValue) },
-          { label: 'متوسط المعاملات لكل أكونت', value: (totalTx / (activeAccounts || accounts.length || 1)).toFixed(1) },
-          { label: 'متوسط قيمة المعاملة', value: formatCurrency(totalValue / (totalTx || 1)) },
+          { label: t('accounts.kpi_total'), value: accounts.length },
+          { label: t('accounts.kpi_active'), value: activeAccounts },
+          { label: t('accounts.kpi_sessions'), value: totalSessions },
+          { label: t('accounts.kpi_tx'), value: totalTx },
+          { label: t('accounts.kpi_tx_value'), value: formatMoney(totalValue, i18n.language) },
+          { label: t('accounts.kpi_tx_per_account'), value: (totalTx / (activeAccounts || accounts.length || 1)).toFixed(1) },
+          { label: t('accounts.kpi_avg_value'), value: formatMoney(totalValue / (totalTx || 1), i18n.language) },
         ].map((c, i) => (
           <Card key={i}>
             <p className="text-gray-400 text-xs mb-1">{c.label}</p>
@@ -216,26 +218,26 @@ export const Accounts: React.FC = () => {
       <Card>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
-            <label className="block text-sm text-gray-400 mb-2">من تاريخ</label>
+            <label className="block text-sm text-gray-400 mb-2">{t('accounts.date_from')}</label>
             <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm" />
           </div>
           <div>
-            <label className="block text-sm text-gray-400 mb-2">إلى تاريخ</label>
+            <label className="block text-sm text-gray-400 mb-2">{t('accounts.date_to')}</label>
             <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm" />
           </div>
           <div>
-            <label className="block text-sm text-gray-400 mb-2">الحساب</label>
+            <label className="block text-sm text-gray-400 mb-2">{t('accounts.account')}</label>
             <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm">
-              <option value="all">جميع الحسابات</option>
+              <option value="all">{t('accounts.all_accounts')}</option>
               {accounts.map((a) => (
                 <option key={a.auth_user_id} value={a.auth_user_id}>{a.name || a.email || a.auth_user_id.slice(0, 8)} ({a.role})</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-sm text-gray-400 mb-2">الدور</label>
+            <label className="block text-sm text-gray-400 mb-2">{t('accounts.role')}</label>
             <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm">
-              <option value="all">جميع الأدوار</option>
+              <option value="all">{t('accounts.all_roles')}</option>
               {[...new Set(accounts.map((a) => a.role).filter(Boolean))].map((r) => (
                 <option key={r} value={r as string}>{r}</option>
               ))}
@@ -245,32 +247,32 @@ export const Accounts: React.FC = () => {
         <div className="flex items-center gap-3 mt-4">
           <div className="flex items-center gap-2 flex-1">
             <Search size={16} className="text-gray-400" />
-            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm" placeholder="بحث عن حساب..." />
+            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm" placeholder={t('accounts.search_placeholder')} />
           </div>
           <button
             onClick={() => { setDateFrom(monthStart); setDateTo(today); setAccountFilter('all'); setRoleFilter('all'); setSearch('') }}
             className="px-4 py-2 bg-[var(--ds-surface-raised)] text-white rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm hover:bg-white/20"
           >
-            إعادة تعيين الفلاتر
+            {t('accounts.reset_filters')}
           </button>
         </div>
       </Card>
 
       {/* Accounts Summary Table */}
       <Card>
-        <h2 className="text-white font-bold mb-3">ملخص الأكونتات ({accountTotals.length})</h2>
+        <h2 className="ds-section-title mb-3">{t('accounts.summary_title', { count: accountTotals.length })}</h2>
         {accountTotals.length === 0 ? (
-          <p className="text-gray-400">لا توجد بيانات</p>
+          <p className="text-gray-400">{t('accounts.no_data')}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--ds-border)] text-gray-400">
-                  <th className="px-3 py-2 text-right">الحساب</th>
-                  <th className="px-3 py-2 text-right">الدور</th>
-                  <th className="px-3 py-2 text-right">عدد جلسات الدخول</th>
-                  <th className="px-3 py-2 text-right">عدد المعاملات</th>
-                  <th className="px-3 py-2 text-right">إجمالي قيمة المعاملات</th>
+                  <th className="px-3 py-2 text-right">{t('accounts.account')}</th>
+                  <th className="px-3 py-2 text-right">{t('accounts.role')}</th>
+                  <th className="px-3 py-2 text-right">{t('accounts.col_sessions')}</th>
+                  <th className="px-3 py-2 text-right">{t('accounts.col_tx_count')}</th>
+                  <th className="px-3 py-2 text-right">{t('accounts.col_tx_value')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -280,7 +282,7 @@ export const Accounts: React.FC = () => {
                     <td className="px-3 py-2 text-gray-300">{a.role || '—'}</td>
                     <td className="px-3 py-2 text-gray-300">{a.sessions}</td>
                     <td className="px-3 py-2 text-gray-300">{a.count}</td>
-                    <td className="px-3 py-2 text-emerald-400 font-bold">{formatCurrency(a.total)}</td>
+                    <td className="px-3 py-2 text-emerald-400 font-bold">{formatMoney(a.total, i18n.language)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -291,34 +293,34 @@ export const Accounts: React.FC = () => {
 
       {/* Transaction Details */}
       <Card>
-        <h2 className="text-white font-bold mb-3">تفاصيل المعاملات ({filteredTx.length})</h2>
+        <h2 className="ds-section-title mb-3">{t('accounts.tx_title', { count: filteredTx.length })}</h2>
         {filteredTx.length === 0 ? (
-          <p className="text-gray-400">لا توجد معاملات في هذا النطاق</p>
+          <p className="text-gray-400">{t('accounts.no_tx')}</p>
         ) : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-[var(--ds-border)] text-gray-400">
-                    <th className="px-3 py-2 text-right">الحساب</th>
-                    <th className="px-3 py-2 text-right">العميل</th>
-                    <th className="px-3 py-2 text-right">الخدمة</th>
-                    <th className="px-3 py-2 text-right">رقم المعاملة</th>
-                    <th className="px-3 py-2 text-right">التاريخ</th>
-                    <th className="px-3 py-2 text-right">المبلغ</th>
-                    <th className="px-3 py-2 text-right">الحالة</th>
+                    <th className="px-3 py-2 text-right">{t('accounts.account')}</th>
+                    <th className="px-3 py-2 text-right">{t('accounts.col_client')}</th>
+                    <th className="px-3 py-2 text-right">{t('accounts.col_service')}</th>
+                    <th className="px-3 py-2 text-right">{t('accounts.col_tx_no')}</th>
+                    <th className="px-3 py-2 text-right">{t('accounts.col_date')}</th>
+                    <th className="px-3 py-2 text-right">{t('accounts.col_amount')}</th>
+                    <th className="px-3 py-2 text-right">{t('accounts.col_status')}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {txPage.map((t: any) => (
-                    <tr key={t.id} className="border-b border-white/5">
-                      <td className="px-3 py-2 text-white">{nameOf(t.created_by)}</td>
-                      <td className="px-3 py-2 text-gray-300">{t.client_name || 'عميل غير محدد'}</td>
-                      <td className="px-3 py-2 text-gray-300">{serviceNames(t)}</td>
-                      <td className="px-3 py-2 text-gray-300">{t.invoice_no || t.id?.slice(0, 8)}</td>
-                      <td className="px-3 py-2 text-gray-300">{t.date}</td>
-                      <td className="px-3 py-2 text-emerald-400 font-bold">{formatCurrency(t.total)}</td>
-                      <td className="px-3 py-2 text-gray-300">{t.status === 'completed' ? 'مكتمل' : t.status === 'pending' ? 'قيد الانتظار' : t.status === 'cancelled' ? 'ملغى' : (t.status || '—')}</td>
+                  {txPage.map((tx: any) => (
+                    <tr key={tx.id} className="border-b border-white/5">
+                      <td className="px-3 py-2 text-white">{nameOf(tx.created_by)}</td>
+                      <td className="px-3 py-2 text-gray-300">{tx.client_name || t('accounts.unknown_client')}</td>
+                      <td className="px-3 py-2 text-gray-300">{serviceNames(tx)}</td>
+                      <td className="px-3 py-2 text-gray-300">{tx.invoice_no || tx.id?.slice(0, 8)}</td>
+                      <td className="px-3 py-2 text-gray-300">{tx.date}</td>
+                      <td className="px-3 py-2 text-emerald-400 font-bold">{formatMoney(tx.total, i18n.language)}</td>
+                      <td className="px-3 py-2 text-gray-300">{tx.status === 'completed' ? t('accounts.status_completed') : tx.status === 'pending' ? t('accounts.status_pending') : tx.status === 'cancelled' ? t('accounts.status_cancelled') : (tx.status || '—')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -331,17 +333,17 @@ export const Accounts: React.FC = () => {
                 disabled={page <= 0}
                 className="px-3 py-1.5 bg-[var(--ds-surface-raised)] text-white rounded-[var(--ds-radius-sm)] disabled:opacity-40 text-sm"
               >
-                السابق
+                {t('accounts.prev')}
               </button>
               <span className="text-gray-400 text-sm">
-                صفحة {page + 1} من {txTotalPages}
+                {t('accounts.page_of', { page: page + 1, total: txTotalPages })}
               </span>
               <button
                 onClick={() => setPage(Math.min(txTotalPages - 1, page + 1))}
                 disabled={page >= txTotalPages - 1}
                 className="px-3 py-1.5 bg-[var(--ds-surface-raised)] text-white rounded-[var(--ds-radius-sm)] disabled:opacity-40 text-sm"
               >
-                التالي
+                {t('accounts.next')}
               </button>
             </div>
           </>
