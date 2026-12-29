@@ -889,5 +889,30 @@
     "load_more": "Show more ({{count}} left)",
     "delete_title": "Delete doctor",
     "delete_desc": "Delete this doctor? They will be removed from the system and this cannot be undone."
+  },
+  "notify": {
+    "doctor_added": "Doctor added",
+    "doctor_updated": "Doctor details updated",
+    "doctor_deleted": "Doctor deleted",
+    "booking_created": "Booking created ✓",
+    "booking_updated": "Booking updated",
+    "booking_deleted": "Booking deleted",
+    "shift_saved": "Shift saved",
+    "shift_deleted": "Shift deleted",
+    "shift_save_failed": "Could not save the shift",
+    "shift_delete_failed": "Could not delete the shift",
+    "portal_created": "Portal settings created",
+    "portal_saved": "Portal settings saved",
+    "sale_failed": "The sale did not go through",
+    "consume_failed": "Could not use the balance",
+    "consumed": "✅ Used {{quantity}}",
+    "balance_adjusted": "Balance adjusted",
+    "balance_adjust_failed": "Could not adjust the balance",
+    "invoice_approve_failed": "Could not approve the invoice",
+    "wait_added": "Added to the waiting list",
+    "wait_removed": "Client removed from the waiting list",
+    "wait_add_failed": "Could not add to the waiting list",
+    "wait_update_failed": "Could not update the waiting list",
+    "wait_remove_failed": "Could not remove the client from the waiting list"
   }
 }

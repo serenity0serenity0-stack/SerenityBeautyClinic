@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../supabase'
 import { useAuth } from '@/hooks/useAuth'
 import toast from 'react-hot-toast'
+import { tr } from '../../utils/tr'
 
 interface PortalSettings {
   id: string
@@ -86,7 +87,7 @@ export const usePortalSettings = () => {
 
       if (error) throw error
       setPortalSettings(data as PortalSettings)
-      toast.success('تم إنشاء إعدادات البوابة')
+      toast.success(tr('notify.portal_created'))
     } catch (err: any) {
       console.error('Error creating default portal settings:', err)
       setError(err.message)
@@ -165,7 +166,7 @@ export const usePortalSettings = () => {
 
       console.log('✅ Update successful:', data[0])
       setPortalSettings(data[0] as PortalSettings)
-      toast.success('تم حفظ إعدادات البوابة')
+      toast.success(tr('notify.portal_saved'))
       return data[0] as PortalSettings
     } catch (err: any) {
       console.error('💥 Error updating portal settings:', err)

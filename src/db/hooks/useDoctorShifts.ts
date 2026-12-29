@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase, DoctorShift } from '../supabase'
 import toast from 'react-hot-toast'
+import { tr } from '../../utils/tr'
 
 const SHIFT_COLUMNS =
   'id, clinic_id, barber_id, work_date, shift_start, shift_end, start_pulse, end_pulse, notes, created_at, updated_at'
@@ -76,7 +77,7 @@ export const useDoctorShifts = (barberId?: string | null, dateFrom?: string, dat
       return data?.[0] as DoctorShift | undefined
     },
     onSuccess: () => {
-      toast.success('تم حفظ الوردية')
+      toast.success(tr('notify.shift_saved'))
       queryClient.invalidateQueries({ queryKey: ['doctor_shifts'] })
     },
   })
@@ -92,7 +93,7 @@ export const useDoctorShifts = (barberId?: string | null, dateFrom?: string, dat
       if (error) throw error
     },
     onSuccess: () => {
-      toast.success('تم حذف الوردية')
+      toast.success(tr('notify.shift_deleted'))
       queryClient.invalidateQueries({ queryKey: ['doctor_shifts'] })
     },
   })
@@ -102,7 +103,7 @@ export const useDoctorShifts = (barberId?: string | null, dateFrom?: string, dat
       try {
         return await saveMutation.mutateAsync(input)
       } catch (err: any) {
-        toast.error(err.message || 'تعذر حفظ الوردية')
+        toast.error(err.message || tr('notify.shift_save_failed'))
         throw err
       }
     },
@@ -114,7 +115,7 @@ export const useDoctorShifts = (barberId?: string | null, dateFrom?: string, dat
       try {
         await deleteMutation.mutateAsync(id)
       } catch (err: any) {
-        toast.error(err.message || 'تعذر حذف الوردية')
+        toast.error(err.message || tr('notify.shift_delete_failed'))
         throw err
       }
     },

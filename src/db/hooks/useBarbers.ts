@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase, Barber } from '../supabase'
 import toast from 'react-hot-toast'
+import { tr } from '../../utils/tr'
 
 // Explicit columns only.
 const BARBER_COLUMNS =
@@ -42,7 +43,7 @@ export const useBarbers = () => {
       return data?.[0]
     },
     onSuccess: (data) => {
-      if (data) toast.success('تم إضافة الطبيب بنجاح')
+      if (data) toast.success(tr('notify.doctor_added'))
       queryClient.invalidateQueries({ queryKey })
     },
   })
@@ -60,7 +61,7 @@ export const useBarbers = () => {
       return data?.[0]
     },
     onSuccess: (data) => {
-      if (data) toast.success('تم تحديث بيانات الطبيب')
+      if (data) toast.success(tr('notify.doctor_updated'))
       queryClient.invalidateQueries({ queryKey })
     },
   })
@@ -76,7 +77,7 @@ export const useBarbers = () => {
       if (error) throw error
     },
     onSuccess: () => {
-      toast.success('تم حذف الطبيب')
+      toast.success(tr('notify.doctor_deleted'))
       queryClient.invalidateQueries({ queryKey })
     },
   })

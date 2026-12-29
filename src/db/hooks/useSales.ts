@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '../supabase'
 import toast from 'react-hot-toast'
+import { tr } from '../../utils/tr'
 
 export interface SaleLine {
   service_id: string
@@ -52,7 +53,7 @@ export const useSales = () => {
         if (error) throw error
         return data as SaleResult
       } catch (err: any) {
-        toast.error(err.message || 'فشلت عملية البيع')
+        toast.error(err.message || tr('notify.sale_failed'))
         return null
       }
     },
@@ -76,10 +77,10 @@ export const useSales = () => {
         })
 
         if (error) throw error
-        toast.success(`✅ تم استهلاك ${quantity}`)
+        toast.success(tr('notify.consumed', { quantity }))
         return data
       } catch (err: any) {
-        toast.error(err.message || 'فشل استهلاك الرصيد')
+        toast.error(err.message || tr('notify.consume_failed'))
         return null
       }
     },
@@ -100,10 +101,10 @@ export const useSales = () => {
         })
 
         if (error) throw error
-        toast.success('تم تعديل الرصيد')
+        toast.success(tr('notify.balance_adjusted'))
         return data
       } catch (err: any) {
-        toast.error(err.message || 'فشل تعديل الرصيد')
+        toast.error(err.message || tr('notify.balance_adjust_failed'))
         return null
       }
     },
@@ -123,7 +124,7 @@ export const useSales = () => {
         if (error) throw error
         return data
       } catch (err: any) {
-        toast.error(err.message || 'فشل اعتماد الفاتورة')
+        toast.error(err.message || tr('notify.invoice_approve_failed'))
         return null
       }
     },

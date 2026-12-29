@@ -11,6 +11,7 @@ import {
 } from '../../utils/bookingAvailability'
 import toast from 'react-hot-toast'
 import { appEmitter } from '../../utils/eventEmitter'
+import { tr } from '../../utils/tr'
 
 const BOOKING_COLUMNS =
   'id, client_id, client_name, client_phone, barber_id, barber_name, service_type, booking_time, booking_date, duration, queue_number, status, notes, created_at, clinic_id'
@@ -285,7 +286,7 @@ export const useBookings = (opts?: { dateFrom?: string; dateTo?: string }) => {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['bookings', clinicId] })
       appEmitter.emit('booking:created', data)
-      toast.success('تم إنشاء الحجز بنجاح ✓')
+      toast.success(tr('notify.booking_created'))
     },
     onError: (err: any) => {
       if (!err.message?.includes('محجوز')) {
@@ -328,7 +329,7 @@ export const useBookings = (opts?: { dateFrom?: string; dateTo?: string }) => {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['bookings', clinicId] })
       if (variables.updates.status) appEmitter.emit('booking:statusChanged', { id: variables.id, status: variables.updates.status })
-      toast.success('تم تحديث الحجز بنجاح')
+      toast.success(tr('notify.booking_updated'))
     },
   })
 
@@ -339,7 +340,7 @@ export const useBookings = (opts?: { dateFrom?: string; dateTo?: string }) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings', clinicId] })
-      toast.success('تم حذف الحجز بنجاح')
+      toast.success(tr('notify.booking_deleted'))
     },
   })
 

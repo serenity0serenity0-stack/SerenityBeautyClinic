@@ -889,5 +889,30 @@
     "load_more": "عرض المزيد ({{count}} متبقي)",
     "delete_title": "حذف الطبيب",
     "delete_desc": "هل تريد حذف هذا الطبيب؟ سيتم إزالته من النظام ولا يمكن التراجع عن هذا الإجراء."
+  },
+  "notify": {
+    "doctor_added": "تم إضافة الطبيب بنجاح",
+    "doctor_updated": "تم تحديث بيانات الطبيب",
+    "doctor_deleted": "تم حذف الطبيب",
+    "booking_created": "تم إنشاء الحجز بنجاح ✓",
+    "booking_updated": "تم تحديث الحجز بنجاح",
+    "booking_deleted": "تم حذف الحجز بنجاح",
+    "shift_saved": "تم حفظ الوردية",
+    "shift_deleted": "تم حذف الوردية",
+    "shift_save_failed": "تعذر حفظ الوردية",
+    "shift_delete_failed": "تعذر حذف الوردية",
+    "portal_created": "تم إنشاء إعدادات البوابة",
+    "portal_saved": "تم حفظ إعدادات البوابة",
+    "sale_failed": "فشلت عملية البيع",
+    "consume_failed": "فشل استهلاك الرصيد",
+    "consumed": "✅ تم استهلاك {{quantity}}",
+    "balance_adjusted": "تم تعديل الرصيد",
+    "balance_adjust_failed": "فشل تعديل الرصيد",
+    "invoice_approve_failed": "فشل اعتماد الفاتورة",
+    "wait_added": "تمت الإضافة إلى قائمة الانتظار",
+    "wait_removed": "تمت إزالة العميل من قائمة الانتظار",
+    "wait_add_failed": "خطأ في الإضافة إلى قائمة الانتظار",
+    "wait_update_failed": "خطأ في تحديث قائمة الانتظار",
+    "wait_remove_failed": "خطأ في إزالة العميل من قائمة الانتظار"
   }
 }

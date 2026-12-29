@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase, WaitingList } from '../supabase'
 import toast from 'react-hot-toast'
+import { tr } from '../../utils/tr'
 
 // Explicit columns only.
 const WAITING_COLUMNS =
@@ -43,7 +44,7 @@ export const useWaitingList = () => {
       return data?.[0]
     },
     onSuccess: (data) => {
-      if (data) toast.success('تمت الإضافة إلى قائمة الانتظار')
+      if (data) toast.success(tr('notify.wait_added'))
       queryClient.invalidateQueries({ queryKey })
     },
   })
@@ -69,7 +70,7 @@ export const useWaitingList = () => {
       if (error) throw error
     },
     onSuccess: () => {
-      toast.success('تمت إزالة العميل من قائمة الانتظار')
+      toast.success(tr('notify.wait_removed'))
       queryClient.invalidateQueries({ queryKey })
     },
   })
@@ -81,7 +82,7 @@ export const useWaitingList = () => {
       try {
         return await addToWaitingListMutation.mutateAsync(entry)
       } catch (err: any) {
-        toast.error(err.message || 'خطأ في الإضافة إلى قائمة الانتظار')
+        toast.error(err.message || tr('notify.wait_add_failed'))
         throw err
       }
     },
@@ -93,7 +94,7 @@ export const useWaitingList = () => {
       try {
         return await updateWaitingEntryMutation.mutateAsync({ id, updates })
       } catch (err: any) {
-        toast.error(err.message || 'خطأ في تحديث قائمة الانتظار')
+        toast.error(err.message || tr('notify.wait_update_failed'))
         throw err
       }
     },
@@ -113,7 +114,7 @@ export const useWaitingList = () => {
       try {
         await removeFromWaitingListMutation.mutateAsync(id)
       } catch (err: any) {
-        toast.error(err.message || 'خطأ في إزالة العميل من قائمة الانتظار')
+        toast.error(err.message || tr('notify.wait_remove_failed'))
         throw err
       }
     },
