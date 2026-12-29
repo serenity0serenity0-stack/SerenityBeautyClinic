@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useBookings, translateBookingError } from '../db/hooks/useBookings'
 import { useClients } from '../db/hooks/useClients'
 import { useGroupedBookings } from '../hooks/useGroupedBookings'
@@ -64,6 +65,7 @@ const timeToMinutes = (iso: string) => {
 }
 
 export const Bookings: React.FC = () => {
+  const { t, i18n } = useTranslation()
   const { loading, bookings, getTodayBookings, getUpcomingBookings, getPreviousBookings, addBooking, updateBooking, deleteBooking } = useBookings()
   const { searchClients } = useClients()
   const { barbers } = useBarbers()
@@ -348,22 +350,22 @@ export const Bookings: React.FC = () => {
 
     // Order: Doctor → Client → Date/Time
     if (!formData.barber_id) {
-      toast.error('❌ الرجاء اختيار الطبيب أولاً')
+      toast.error(t('bookings.auto_1'))
       return
     }
 
     if (!formData.client_id) {
-      toast.error('❌ الرجاء البحث عن العميل واختياره من القائمة')
+      toast.error(t('bookings.auto_2'))
       return
     }
 
     if (!formData.booking_date || formData.booking_date.trim() === '') {
-      toast.error('❌ الرجاء تحديد التاريخ')
+      toast.error(t('bookings.auto_3'))
       return
     }
 
     if (!formData.booking_time || formData.booking_time.trim() === '') {
-      toast.error('❌ الرجاء تحديد الوقت من القائمة أعلاه')
+      toast.error(t('bookings.auto_4'))
       return
     }
 
@@ -372,12 +374,12 @@ export const Bookings: React.FC = () => {
     const timeRegex = /^\d{2}:\d{2}$/
 
     if (!dateRegex.test(formData.booking_date)) {
-      toast.error('❌ صيغة التاريخ غير صحيحة')
+      toast.error(t('bookings.auto_5'))
       return
     }
 
     if (!timeRegex.test(formData.booking_time)) {
-      toast.error('❌ صيغة الوقت غير صحيحة')
+      toast.error(t('bookings.auto_6'))
       return
     }
 
@@ -388,7 +390,7 @@ export const Bookings: React.FC = () => {
         : 0
 
     if (safeDuration < 5) {
-      toast.error('❌ مدة الخدمة يجب أن تكون 5 دقائق على الأقل')
+      toast.error(t('bookings.auto_7'))
       return
     }
 
@@ -398,8 +400,8 @@ export const Bookings: React.FC = () => {
       if (!selectedSlot || !selectedSlot.available) {
         toast.error(
           selectedSlot?.reason
-            ? `⚠️ للأسف هذا الوقت ${selectedSlot.reason}!\nاختر أوقات أخرى في نفس اليوم`
-            : '⚠️ هذا الوقت لم يعد متاحاً — اختر وقتاً من القائمة المحدثة'
+            ? t('bookings.slot_taken', { reason: selectedSlot.reason })
+            : t('bookings.auto_8')
         )
         return
       }
@@ -410,7 +412,7 @@ export const Bookings: React.FC = () => {
 
       // تحقق نهائي من صحة الوقت قبل الإرسال
       if (!booking_time || booking_time.trim() === '') {
-        toast.error('❌ خطأ في إنشاء الوقت - يرجى المحاولة مرة أخرى')
+        toast.error(t('bookings.auto_9'))
         return
       }
 
@@ -428,7 +430,7 @@ export const Bookings: React.FC = () => {
 
         await updateBooking(editingId, updates)
         setEditingId(null)
-        toast.success('✅ تم تحديث الحجز بنجاح')
+        toast.success(t('bookings.auto_10'))
       } else {
         // إنشاء حجز جديد
         await addBooking({
@@ -445,7 +447,7 @@ export const Bookings: React.FC = () => {
           status: 'pending',
           queue_number: 0, // Will be calculated by addBooking
         } as any)
-        toast.success('✅ تم إنشاء الحجز بنجاح')
+        toast.success(t('bookings.auto_11'))
       }
 
       // إعادة تعيين النموذج
@@ -456,7 +458,7 @@ export const Bookings: React.FC = () => {
 
       // معالجة أخطاء قاعدة البيانات برسائل واضحة
       if (error.message?.includes('booking_time') || error.message?.includes('NOT NULL')) {
-        toast.error('❌ خطأ: الرجاء تحديد التاريخ والوقت بشكل صحيح')
+        toast.error(t('bookings.auto_12'))
       } else {
         toast.error(`❌ ${translateBookingError(error.message)}`)
       }
@@ -491,9 +493,9 @@ export const Bookings: React.FC = () => {
     if (!bookingToDelete?.id) return
     try {
       await deleteBooking(bookingToDelete.id)
-      toast.success('✅ تم حذف الحجز بنجاح')
+      toast.success(t('bookings.auto_13'))
     } catch (err) {
-      toast.error(`❌ ${(err as Error)?.message || 'حدث خطأ أثناء حذف الحجز'}`)
+      toast.error(`❌ ${(err as Error)?.message || t('bookings.auto_14')}`)
     } finally {
       setBookingToDelete(null)
     }
@@ -533,14 +535,14 @@ export const Bookings: React.FC = () => {
 
       {/* Header */}
       <div className="flex flex-wrap justify-between items-center gap-3 mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-white">الحجوزات</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">{t('bookings.page_title')}</h1>
         <div className="flex gap-2">
           <motion.button
             onClick={() => setShowWorkingHoursModal(true)}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             className="flex items-center gap-2 bg-blue-500/20 text-blue-300 px-4 py-2 rounded-lg font-semibold hover:bg-blue-500/30 transition border border-blue-500/30"
-            title="اضبط ساعات العمل"
+            title={t('bookings.set_hours')}
           >
             <Clock size={18} />
             <span className="whitespace-nowrap">{workingHours.start}:00 - {workingHours.end}:00</span>
@@ -553,10 +555,10 @@ export const Bookings: React.FC = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             className="flex items-center gap-2 bg-amber-500/20 text-amber-300 px-4 py-2 rounded-lg font-semibold hover:bg-amber-500/30 transition border border-amber-500/30"
-            title="قائمة الانتظار"
+            title={t('bookings.waitlist')}
           >
             <Clock size={18} />
-            <span className="whitespace-nowrap">قائمة الانتظار ({waiting.length})</span>
+            <span className="whitespace-nowrap">{t('bookings.waitlist')} ({waiting.length})</span>
           </motion.button>
           <motion.button
             onClick={() => {
@@ -568,21 +570,19 @@ export const Bookings: React.FC = () => {
             whileTap={{ scale: 0.95 }}
             className="flex items-center gap-2 bg-gradient-to-r from-pink-500 to-pink-600 text-white px-6 py-2 rounded-lg font-semibold hover:from-pink-600 hover:to-pink-700 transition shadow-lg hover:shadow-pink-500/50"
           >
-            <Plus size={20} />
-            حجز جديد
-          </motion.button>
+            <Plus size={20} />{t('bookings.auto_19')}</motion.button>
         </div>
       </div>
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 mb-4">
-        {(['today', 'upcoming', 'previous'] as const).map((t) => (
+        {(['today', 'upcoming', 'previous'] as const).map((tabKey) => (
           <button
-            key={t}
-            onClick={() => { setTab(t); setSelectedDate(null) }}
-            className={`px-4 py-2 rounded-lg font-semibold text-sm transition ${tab === t ? 'bg-gradient-to-r from-pink-600 to-pink-700 text-white' : 'bg-white/10 text-gray-300 hover:bg-white/15'}`}
+            key={tabKey}
+            onClick={() => { setTab(tabKey); setSelectedDate(null) }}
+            className={`px-4 py-2 rounded-lg font-semibold text-sm transition ${tab === tabKey ? 'bg-gradient-to-r from-pink-600 to-pink-700 text-white' : 'bg-white/10 text-gray-300 hover:bg-white/15'}`}
           >
-            {t === 'today' ? 'اليوم' : t === 'upcoming' ? 'القادمة' : 'السابقة'} ({t === 'today' ? todayBookings.length : t === 'upcoming' ? upcomingBookings.length : previousBookings.length})
+            {tabKey === 'today' ? t('bookings.auto_15') : tabKey === 'upcoming' ? t('bookings.auto_16') : t('bookings.auto_17')} ({tabKey === 'today' ? todayBookings.length : tabKey === 'upcoming' ? upcomingBookings.length : previousBookings.length})
           </button>
         ))}
       </div>
@@ -603,7 +603,7 @@ export const Bookings: React.FC = () => {
         onSortOrderChange={setSortOrder}
         onExpandAll={() => setExpandedDays(new Set(days.map((d) => d.date)))}
         onCollapseAll={() => setExpandedDays(new Set())}
-        lang="ar"
+        lang={i18n.language === 'ar' ? 'ar' : 'en'}
         totalCount={grouped.totalCount}
         dayCount={days.length}
         statusCounts={grouped.statusCounts}
@@ -614,7 +614,7 @@ export const Bookings: React.FC = () => {
         selectedDate={selectedDate}
         onJump={(d) => setSelectedDate((prev) => (prev === d ? null : d))}
         onClear={() => setSelectedDate(null)}
-        lang="ar"
+        lang={i18n.language === 'ar' ? 'ar' : 'en'}
       />
 
       {/* Bookings Grid */}
@@ -627,12 +627,12 @@ export const Bookings: React.FC = () => {
       ) : days.length === 0 ? (
         <div className="text-center py-12 text-gray-400">
           <AlertCircle className="mx-auto mb-4 text-pink-400/50" size={40} />
-          <p>لا توجد حجوزات</p>
+          <p>{t('bookings.no_bookings')}</p>
           <button
             onClick={() => { setSearch(''); setStatusFilter('all'); setStaffFilter('all'); setServiceFilter('all'); setSelectedDate(null) }}
             className="mt-4 px-4 py-2 bg-white/10 text-white rounded-lg border border-white/20 text-sm hover:bg-white/20"
           >
-            مسح الفلاتر
+            {t('bookings.clear_filters')}
           </button>
         </div>
       ) : (
@@ -641,7 +641,7 @@ export const Bookings: React.FC = () => {
             key={day.date}
             date={day.date}
             bookings={day.bookings}
-            lang="ar"
+            lang={i18n.language === 'ar' ? 'ar' : 'en'}
             expanded={expandedDays.has(day.date) || (expandedDays.size === 0 && day.date === days[0]?.date)}
             onToggleExpand={(d) => setExpandedDays((prev) => {
               const next = new Set(prev)
@@ -676,16 +676,16 @@ export const Bookings: React.FC = () => {
               className="glass-dark rounded-lg p-6 sm:p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-pink-500/20"
               role="dialog"
               aria-modal="true"
-              aria-label={editingId ? 'تعديل الحجز' : 'حجز جديد'}
+              aria-label={editingId ? t('bookings.auto_18') : t('bookings.auto_19')}
             >
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl sm:text-2xl font-bold text-white">
-                  {editingId ? 'تعديل الحجز' : 'حجز جديد'}
+                  {editingId ? t('bookings.auto_18') : t('bookings.auto_19')}
                 </h2>
                 <button
                   onClick={() => setShowModal(false)}
                   className="p-2 hover:bg-white/10 rounded transition"
-                  aria-label="إغلاق"
+                  aria-label={t('common.close')}
                 >
                   <X size={20} className="text-gray-400" />
                 </button>
@@ -695,7 +695,7 @@ export const Bookings: React.FC = () => {
                 {/* Barber Selection - FIRST STEP */}
                 <div>
                   <label className="block text-sm font-semibold text-white mb-2">
-                    💼 اختر الطبيب *
+                    💼 {t('bookings.choose_doctor')} *
                   </label>
                   <div className="space-y-2">
                     <select
@@ -707,7 +707,7 @@ export const Bookings: React.FC = () => {
                       }}
                       className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border-2 border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
                     >
-                      <option value="">-- اختر الطبيب --</option>
+                      <option value="">{t('bookings.choose_doctor_option')}</option>
                       {barbers
                         ?.filter((b) => b.active)
                         .map((barber) => (
@@ -730,17 +730,17 @@ export const Bookings: React.FC = () => {
                               booking_time: best.firstAvailableTime,
                             })
                             toast.success(
-                              `⚡ اختيار ذكي: ${best.barber_name} متاح الساعة ${best.firstAvailableTime}`
+                              t('bookings.smart_pick_toast', { name: best.barber_name, time: best.firstAvailableTime })
                             )
                           } else {
-                            toast.error('❌ لا توجد أوقات متاحة في هذا اليوم')
+                            toast.error(t('bookings.auto_20'))
                           }
                         }}
                         whileHover={{ scale: 1.02 }}
                         className="w-full bg-purple-500/20 text-purple-300 px-4 py-2 rounded-lg border-2 border-purple-500/30 hover:bg-purple-500/30 transition font-semibold flex items-center justify-center gap-2"
                       >
                         <Zap size={16} />
-                        اختيار ذكي
+                        {t('bookings.smart_pick')}
                       </motion.button>
                     )}
                   </div>
@@ -757,12 +757,12 @@ export const Bookings: React.FC = () => {
                 {/* Client Search */}
                 <div>
                   <label className="block text-sm font-semibold text-white mb-2">
-                    البحث عن عميل *
+                    {t('bookings.search_client')} *
                   </label>
                   <div className="relative">
                     <input
                       type="text"
-                      placeholder="ابحث عن الاسم أو رقم الهاتف"
+                      placeholder={t('bookings.search_client_ph')}
                       value={formData.searchQuery}
                       onChange={(e) => handleClientSearch(e.target.value)}
                       className="w-full bg-white/15 text-white px-4 py-2 rounded-lg border-2 border-white/30 focus:border-pink-500 focus:outline-none focus:bg-white/20 transition placeholder-gray-300 pe-10"
@@ -802,7 +802,7 @@ export const Bookings: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-semibold text-white mb-2">
-                        📅 التاريخ *
+                        📅 {t('bookings.date')} *
                       </label>
                       <input
                         type="date"
@@ -813,7 +813,7 @@ export const Bookings: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-sm font-semibold text-white mb-2">
-                        ⏰ الوقت (اختر من القائمة) *
+                        ⏰ {t('bookings.time_pick')} *
                       </label>
                       <select
                         value={formData.booking_time || ''}
@@ -825,17 +825,17 @@ export const Bookings: React.FC = () => {
                         className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border-2 border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
                       >
                         {availableSlots.length === 0 ? (
-                          <option value="">-- اختر التاريخ أولاً --</option>
+                          <option value="">{t('bookings.pick_date_first')}</option>
                         ) : (
                           <>
-                            <option value="" disabled>-- اختر وقت متاح --</option>
+                            <option value="" disabled>{t('bookings.pick_time')}</option>
                             {availableSlots.map((slot) => (
                               <option
                                 key={slot.time}
                                 value={slot.time}
                                 disabled={!slot.available}
                               >
-                                {slot.time} {slot.available ? '✓ متاح' : '✗ محجوب'}
+                                {slot.time} {slot.available ? t('bookings.auto_21') : t('bookings.auto_22')}
                               </option>
                             ))}
                           </>
@@ -847,7 +847,7 @@ export const Bookings: React.FC = () => {
                   {/* Available Times Grid */}
                   <div className="bg-white/5 rounded-lg p-4 border border-white/10">
                     <p className="text-xs text-gray-400 mb-3">
-                      🟢 = متاح | 🔴 = محجوز (قيد الانتظار) | ✅ = اكتمل
+                      {t('bookings.legend')}
                     </p>
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-40 overflow-y-auto">
                       {availableSlots.map((slot) => (
@@ -872,10 +872,10 @@ export const Bookings: React.FC = () => {
                           disabled={!slot.available && !slot.hasCompletedBooking}
                           title={
                             slot.hasCompletedBooking
-                              ? 'تم بالفعل ✅'
+                              ? t('bookings.auto_23')
                               : !slot.available
                               ? slot.reason
-                              : 'متاح'
+                              : t('bookings.auto_24')
                           }
                         >
                           {slot.hasCompletedBooking ? '✅' : slot.available ? slot.time : '❌'}
@@ -893,33 +893,33 @@ export const Bookings: React.FC = () => {
                     >
                       <div className="flex items-center gap-2 mb-2">
                         <CheckCircle2 size={18} className="text-blue-400" />
-                        <p className="text-sm font-semibold text-blue-300">معاينة الحجز</p>
+                        <p className="text-sm font-semibold text-blue-300">{t('bookings.preview')}</p>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                         <div>
-                          <span className="text-gray-400">يبدأ:</span>
+                          <span className="text-gray-400">{t('bookings.starts')}:</span>
                           <p className="text-lg font-bold text-white">{previewInfo.startTime}</p>
                         </div>
                         <div>
-                          <span className="text-gray-400">ينتهي:</span>
+                          <span className="text-gray-400">{t('bookings.ends')}:</span>
                           <p className="text-lg font-bold text-white">{previewInfo.endTime}</p>
                         </div>
                         <div>
-                          <span className="text-gray-400">المدة:</span>
-                          <p className="text-lg font-bold text-pink-300">{previewInfo.duration} دقيقة</p>
+                          <span className="text-gray-400">{t('bookings.duration_label')}:</span>
+                          <p className="text-lg font-bold text-pink-300">{previewInfo.duration} {t('pos.minutes')}</p>
                         </div>
                         <div>
-                          <span className="text-gray-400">رقمك في الدور:</span>
+                          <span className="text-gray-400">{t('bookings.queue_number')}:</span>
                           <p className="text-lg font-bold text-pink-400">#{previewInfo.queue_number}</p>
                         </div>
                         <div>
-                          <span className="text-gray-400">الانتظار المتوقع:</span>
-                          <p className="text-lg font-bold text-white">{previewInfo.estimatedWait} دقيقة</p>
+                          <span className="text-gray-400">{t('bookings.expected_wait')}:</span>
+                          <p className="text-lg font-bold text-white">{previewInfo.estimatedWait} {t('pos.minutes')}</p>
                         </div>
                         <div>
-                          <span className="text-gray-400">الموعد التالي المتاح:</span>
+                          <span className="text-gray-400">{t('bookings.next_free')}:</span>
                           <p className="text-lg font-bold text-emerald-300">
-                            {previewInfo.nextStart || 'لا يوجد'}
+                            {previewInfo.nextStart || t('bookings.auto_25')}
                           </p>
                         </div>
                       </div>
@@ -930,7 +930,7 @@ export const Bookings: React.FC = () => {
                 {/* Duration */}
                 <div>
                   <label className="block text-sm font-semibold text-white mb-2">
-                    مدة الخدمة (دقيقة)
+                    {t('bookings.duration_minutes')}
                   </label>
                   <input
                     type="number"
@@ -945,18 +945,18 @@ export const Bookings: React.FC = () => {
                     className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
                   />
                   <p className="text-xs text-gray-400 mt-1">
-                    الافتراضي 30 دقيقة — يمكنك تعديل المدة، وستُحدَّث الأوقات تلقائياً.
+                    {t('bookings.duration_hint')}
                   </p>
                 </div>
 
                 {/* Service Type (Optional) */}
                 <div>
                   <label className="block text-sm font-semibold text-white mb-2">
-                    💇 نوع الخدمة (اختياري)
+                    💇 {t('bookings.service_type')}
                   </label>
                   <input
                     type="text"
-                    placeholder="مثل: عناية بالبشرة، جلسة تفتيح..."
+                    placeholder={t('bookings.service_type_ph')}
                     value={formData.service_type}
                     onChange={(e) => setFormData({ ...formData, service_type: e.target.value })}
                     className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border-2 border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
@@ -971,7 +971,7 @@ export const Bookings: React.FC = () => {
                     whileTap={{ scale: 0.98 }}
                     className="flex-1 bg-gradient-to-r from-pink-500 to-pink-600 text-white px-6 py-3 rounded-lg font-semibold hover:from-pink-600 hover:to-pink-700 transition shadow-lg hover:shadow-pink-500/50"
                   >
-                    {editingId ? '✅ تحديث الحجز' : '✅ إنشاء الحجز'}
+                    {editingId ? t('bookings.auto_26') : t('bookings.auto_27')}
                   </motion.button>
                   <motion.button
                     type="button"
@@ -980,7 +980,7 @@ export const Bookings: React.FC = () => {
                     whileTap={{ scale: 0.98 }}
                     className="flex-1 bg-white/10 text-white px-6 py-3 rounded-lg font-semibold hover:bg-white/20 transition"
                   >
-                    إلغاء
+                    {t('common.cancel')}
                   </motion.button>
                 </div>
               </form>
@@ -1007,14 +1007,14 @@ export const Bookings: React.FC = () => {
               className="force-dark bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-8 shadow-2xl max-w-md w-full border border-white/10"
               role="dialog"
               aria-modal="true"
-              aria-label="ساعات العمل"
+              aria-label={t('bookings.working_hours')}
             >
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-white">⏰ ساعات العمل</h2>
+                <h2 className="text-2xl font-bold text-white">⏰ {t('bookings.working_hours')}</h2>
                 <button
                   onClick={() => setShowWorkingHoursModal(false)}
                   className="p-2 hover:bg-white/10 rounded transition"
-                  aria-label="إغلاق"
+                  aria-label={t('common.close')}
                 >
                   <X size={20} className="text-gray-400" />
                 </button>
@@ -1023,7 +1023,7 @@ export const Bookings: React.FC = () => {
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-semibold text-white mb-2">
-                    وقت البداية (من الساعة)
+                    {t('bookings.start_time')}
                   </label>
                   <select
                     value={workingHours.start}
@@ -1045,7 +1045,7 @@ export const Bookings: React.FC = () => {
 
                 <div>
                   <label className="block text-sm font-semibold text-white mb-2">
-                    وقت النهاية (إلى الساعة)
+                    {t('bookings.end_time')}
                   </label>
                   <select
                     value={workingHours.end}
@@ -1066,9 +1066,11 @@ export const Bookings: React.FC = () => {
                 </div>
 
                 <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4 text-sm text-blue-300">
-                  💡 الساعات من {String(workingHours.start).padStart(2, '0')}:00 إلى{' '}
-                  {String(workingHours.end).padStart(2, '0')}:00 ({workingHours.end - workingHours.start}{' '}
-                  ساعة عمل)
+                  💡 {t('bookings.hours_summary', {
+                    from: `${String(workingHours.start).padStart(2, '0')}:00`,
+                    to: `${String(workingHours.end).padStart(2, '0')}:00`,
+                    count: workingHours.end - workingHours.start,
+                  })}
                 </div>
 
                 <motion.button
@@ -1079,7 +1081,7 @@ export const Bookings: React.FC = () => {
                       end: workingHours.end,
                     }).catch(() => {})
                     toast.success(
-                      `✅ تم تحديث ساعات العمل: ${String(workingHours.start).padStart(2, '0')}:00 - ${String(workingHours.end).padStart(2, '0')}:00`
+                      t('bookings.hours_saved', { from: `${String(workingHours.start).padStart(2, '0')}:00`, to: `${String(workingHours.end).padStart(2, '0')}:00` })
                     )
                     setShowWorkingHoursModal(false)
                   }}
@@ -1087,7 +1089,7 @@ export const Bookings: React.FC = () => {
                   whileTap={{ scale: 0.98 }}
                   className="w-full bg-gradient-to-r from-pink-600 to-pink-700 text-dark px-6 py-3 rounded-lg font-semibold hover:from-pink-700 hover:to-pink-800 transition mt-6"
                 >
-                  حفظ ساعات العمل
+                  {t('bookings.save_hours')}
                 </motion.button>
               </div>
             </motion.div>
@@ -1100,14 +1102,14 @@ export const Bookings: React.FC = () => {
         isOpen={!!bookingToDelete}
         onClose={() => setBookingToDelete(null)}
         onConfirm={handleConfirmDelete}
-        title="حذف الحجز"
+        title={t('bookings.delete_booking')}
         description={
           bookingToDelete
-            ? `هل متأكد من حذف حجز ${bookingToDelete.client_name || 'العميل'}؟ سيتم إلغاؤه نهائياً ولا يمكن التراجع عن هذا الإجراء.`
+            ? t('bookings.delete_confirm', { name: bookingToDelete.client_name || t('bookings.auto_28') })
             : ''
         }
-        confirmText="حذف"
-        cancelText="إلغاء"
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
         variant="danger"
       />
     </div>
