@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatMoney } from '../utils/formatCurrency'
 import { GlassCard } from '../components/ui/GlassCard'
 import { Modal } from '../components/ui/Modal'
 import { useServices } from '../db/hooks/useServices'
@@ -44,7 +45,7 @@ const emptyForm: ServiceForm = {
 const categorySuggestions = ['hair', 'skincare', 'body', 'nails', 'makeup', 'packages', 'pulses', 'sessions', 'custom']
 
 export const Services: React.FC = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { services, loading: servicesLoading, addService, updateService, deleteService } = useServices()
   const { addVariant, deleteVariant, updateVariant, variantsByServiceId } = useServiceVariants()
   const { clinicId } = useAuth()
@@ -102,7 +103,7 @@ export const Services: React.FC = () => {
       duration: service.duration || 30,
       category: service.category || 'custom',
       serviceType: service.service_type || 'regular',
-      unitLabel: service.unit_label || (service.service_type === 'package' ? 'جلسة' : ''),
+      unitLabel: service.unit_label || (service.service_type === 'package' ? t('services.session') : ''),
       packageQuantity: service.package_quantity || 1,
       bonusQuantity: service.bonus_quantity || 0,
       expiryValue: service.expiry_value || 6,
@@ -116,23 +117,23 @@ export const Services: React.FC = () => {
   const handleSaveService = async () => {
     const f = serviceForm
     if (!f.nameAr || !f.nameEn) {
-      toast.error('الرجاء تعبئة اسم الخدمة بالعربية والإنجليزية')
+      toast.error(t('services.err_names'))
       return
     }
     const hasVariants = editingService?.id
       ? (serviceVariantsMap[editingService.id]?.length || 0) > 0
       : false
     if (f.price <= 0 && !hasVariants) {
-      toast.error('برجاء إدخال السعر')
+      toast.error(t('services.err_price'))
       return
     }
     if (!f.duration || f.duration < 5) {
-      toast.error('برجاء إدخال مدة خدمة صالحة (5 دقائق على الأقل)')
+      toast.error(t('services.err_duration'))
       return
     }
     if (f.serviceType === 'package') {
       if (!f.unitLabel || f.packageQuantity <= 0) {
-        toast.error('برجاء إدخال وحدة الباقة وعدد الوحدات (مثال: 1000 نبضة)')
+        toast.error(t('services.err_package'))
         return
       }
     }
@@ -155,13 +156,13 @@ export const Services: React.FC = () => {
     try {
       if (editingService?.id) {
         await updateService(editingService.id, payload)
-        toast.success('✅ تم تحديث الخدمة بنجاح', { duration: 2500 })
+        toast.success(t('services.ok_updated'), { duration: 2500 })
       } else {
         await addService(payload)
         toast.success(
           f.serviceType === 'package'
-            ? `✅ تم إنشاء الباقة: ${f.packageQuantity} ${f.unitLabel}${f.bonusQuantity > 0 ? ` + ${f.bonusQuantity} بونص` : ''}`
-            : '✅ تم إنشاء الخدمة بنجاح',
+            ? t('services.ok_created_package', { qty: f.packageQuantity, unit: f.unitLabel, bonus: f.bonusQuantity > 0 ? t('services.bonus_suffix', { count: f.bonusQuantity }) : '' })
+            : t('services.ok_created'),
           { duration: 3000 }
         )
       }
@@ -175,16 +176,16 @@ export const Services: React.FC = () => {
   // Add variant/detail
   const handleAddVariant = async () => {
     if (!variantForm.name || variantForm.price <= 0) {
-      toast.error('الرجاء تعبئة اسم التفصيل والسعر')
+      toast.error(t('services.err_variant'))
       return
     }
     if (variantForm.serviceType === 'package' && (!variantForm.unitLabel || variantForm.packageQuantity <= 0)) {
-      toast.error('برجاء إدخال وحدة الباقة وعدد الوحدات (مثال: 1000 نبضة)')
+      toast.error(t('services.err_package'))
       return
     }
 
     if (!selectedServiceForVariant?.id) {
-      toast.error('يجب اختيار خدمة أولاً')
+      toast.error(t('services.err_pick_service'))
       return
     }
 
@@ -205,7 +206,7 @@ export const Services: React.FC = () => {
       })
 
       setVariantForm({ name: '', price: 0, duration: 30, serviceType: 'package', unitLabel: '', packageQuantity: 1, bonusQuantity: 0, expiryValue: 6, expiryUnit: 'months' })
-      toast.success('✨ تم إضافة التفاصيل بنجاح!', { duration: 2500, icon: '💚' })
+      toast.success(t('services.ok_variant_added'), { duration: 2500, icon: '💚' })
 
       setIsAddVariantOpen(false)
       setSelectedServiceForVariant(null)
@@ -222,7 +223,7 @@ export const Services: React.FC = () => {
     if (!variantToDeleteId) return
     try {
       await deleteVariant(variantToDeleteId)
-      toast.success('✨ تم حذف التفصيل بنجاح', { duration: 2000, icon: '🗑️' })
+      toast.success(t('services.ok_variant_deleted'), { duration: 2000, icon: '🗑️' })
     } catch (err) {
       toast.error(t('errors.database_error'))
     } finally {
@@ -233,16 +234,16 @@ export const Services: React.FC = () => {
   // Edit variant
   const handleEditVariant = async () => {
     if (!editVariantForm.name || editVariantForm.price <= 0) {
-      toast.error('الرجاء تعبئة اسم التفصيل والسعر')
+      toast.error(t('services.err_variant'))
       return
     }
     if (editVariantForm.serviceType === 'package' && (!editVariantForm.unitLabel || editVariantForm.packageQuantity <= 0)) {
-      toast.error('برجاء إدخال وحدة الباقة وعدد الوحدات (مثال: 1000 نبضة)')
+      toast.error(t('services.err_package'))
       return
     }
 
     if (!editingVariant?.id) {
-      toast.error('خطأ في البيانات')
+      toast.error(t('services.err_data'))
       return
     }
 
@@ -260,7 +261,7 @@ export const Services: React.FC = () => {
         expiry_unit: editVariantForm.serviceType === 'package' && editVariantForm.expiryValue > 0 ? editVariantForm.expiryUnit : null,
       })
 
-      toast.success('✅ تم تحديث التفصيل بنجاح!', { duration: 2500, icon: '📝' })
+      toast.success(t('services.ok_variant_updated'), { duration: 2500, icon: '📝' })
       setIsEditVariantOpen(false)
       setEditingVariant(null)
       setEditVariantForm({ name: '', price: 0, duration: 30, serviceType: 'package', unitLabel: '', packageQuantity: 1, bonusQuantity: 0, expiryValue: 6, expiryUnit: 'months' })
@@ -277,7 +278,7 @@ export const Services: React.FC = () => {
     if (!serviceToDeleteId) return
     try {
       await deleteService(serviceToDeleteId)
-      toast.success('✅ تم حذف الخدمة بنجاح', { duration: 2000, icon: '🗑️' })
+      toast.success(t('services.ok_deleted'), { duration: 2000, icon: '🗑️' })
     } catch (err) {
       toast.error(t('errors.database_error'))
     } finally {
@@ -288,7 +289,7 @@ export const Services: React.FC = () => {
   // Delete all services
   const handleDeleteAllServices = async () => {
     if (services.length === 0) {
-      toast.error('لا توجد خدمات للحذف')
+      toast.error(t('services.err_no_services'))
       return
     }
     setIsDeleteAllOpen(true)
@@ -305,16 +306,16 @@ export const Services: React.FC = () => {
             await deleteService(service.id)
             deletedCount++
           } catch (err) {
-            errors.push(`فشل حذف: ${service.nameAr}`)
+            errors.push(`${t('services.err_delete_failed')}: ${service.nameAr}`)
             console.error('Error deleting service:', err)
           }
         }
       }
 
       if (errors.length === 0) {
-        toast.success(`✅ تم حذف ${deletedCount} خدمة بنجاح`, { duration: 3000, icon: '🎉' })
+        toast.success(t('services.ok_deleted_many', { count: deletedCount }), { duration: 3000, icon: '🎉' })
       } else {
-        toast.error(`تم حذف ${deletedCount} خدمة. فشل: ${errors.length}`)
+        toast.error(t('services.err_delete_partial', { count: deletedCount, failed: errors.length }))
       }
     } catch (err) {
       toast.error(t('errors.database_error'))
@@ -332,9 +333,9 @@ export const Services: React.FC = () => {
         className="flex items-center justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold text-white">الخدمات والأسعار</h1>
+          <h1 className="text-3xl font-bold text-white">{t('services.title')}</h1>
           <p className="text-sm text-gray-400 mt-1">
-            الخدمات العادية تُباع مرة واحدة • الباقات تُضاف لرصيد العميل (جلسات / نبضات) مع بونص وصلاحية
+            {t('services.subtitle')}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -344,10 +345,10 @@ export const Services: React.FC = () => {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               className="flex items-center gap-2 px-4 py-2 bg-red-500/20 text-red-400 border border-red-400/20 rounded-lg hover:bg-red-500/30 transition"
-              title="حذف جميع الخدمات"
+              title={t('services.delete_all_title')}
             >
               <Trash2 size={20} />
-              حذف الكل
+              {t('services.delete_all')}
             </motion.button>
           )}
           <motion.button
@@ -357,7 +358,7 @@ export const Services: React.FC = () => {
             className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/20 rounded-lg hover:bg-gradient-to-r from-pink-600 to-pink-700/30 transition"
           >
             <Plus size={20} />
-            خدمة جديدة
+            {t('services.new_service')}
           </motion.button>
         </div>
       </motion.div>
@@ -409,30 +410,30 @@ export const Services: React.FC = () => {
                               <span className="text-[11px] font-bold bg-purple-500/20 border border-purple-500/40 text-purple-300 rounded-full px-2 py-0.5">
                                 {service.package_quantity} {service.unit_label || ''}
                                 {(service.bonus_quantity || 0) > 0
-                                  ? ` + ${service.bonus_quantity} ${service.unit_label || ''} بونص`
+                                  ? ` + ${service.bonus_quantity} ${service.unit_label || ''} ${t('services.bonus_suffix')}`
                                   : ''}
                               </span>
                             ) : (
                               <span className="text-[11px] bg-white/5 border border-white/10 text-gray-300 rounded-full px-2 py-0.5">
-                                خدمة عادية
+                                {t('services.badge_regular')}
                               </span>
                             )}
                             {isPackage && (service.expiry_value ?? 0) > 0 ? (
                               <span className="text-[11px] bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-full px-2 py-0.5">
-                                ⏰ صالحة {service.expiry_value}{' '}
-                                {service.expiry_unit === 'days' ? 'يوم' : service.expiry_unit === 'weeks' ? 'أسبوع' : 'شهر'}
+                                ⏰ {t('services.badge_valid')} {service.expiry_value}{' '}
+                                {service.expiry_unit === 'days' ? t('services.unit_days') : service.expiry_unit === 'weeks' ? t('services.unit_weeks') : t('services.unit_months')}
                               </span>
                             ) : null}
                             <span className="text-[11px] text-gray-400">🏷️ {service.category}</span>
                             {serviceVariants.length > 0 && (
-                              <span className="text-[11px] text-pink-400">📦 {serviceVariants.length} تفصيل</span>
+                              <span className="text-[11px] text-pink-400">📦 {t('services.badge_variants', { count: serviceVariants.length })}</span>
                             )}
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 ms-3 flex-shrink-0">
                           {serviceVariants.length === 0 && (
-                            <p className="text-pink-400 font-bold text-lg">{service.price} ج.م</p>
+                            <p className="text-pink-400 font-bold text-lg">{formatMoney(service.price, i18n.language)}</p>
                           )}
                           <button
                             onClick={(e) => {
@@ -440,7 +441,7 @@ export const Services: React.FC = () => {
                               openEditService(service)
                             }}
                             className="p-2 hover:bg-blue-500/10 rounded transition"
-                            title="تعديل"
+                            title={t('services.edit')}
                           >
                             <Edit2 size={18} className="text-blue-400" />
                           </button>
@@ -450,7 +451,7 @@ export const Services: React.FC = () => {
                               handleDeleteService(service.id!)
                             }}
                             className="p-2 hover:bg-red-500/10 rounded transition"
-                            title="حذف الخدمة"
+                            title={t('services.delete_service')}
                           >
                             <Trash2 size={18} className="text-red-400" />
                           </button>
@@ -482,7 +483,7 @@ export const Services: React.FC = () => {
                               className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-green-500/10 text-green-400 border border-green-400/30 rounded hover:bg-green-500/20 transition text-sm"
                             >
                               <Plus size={16} />
-                              أضف تفصيل جديد (خيار اختياري بالكاشير)
+                              {t('services.add_variant')}
                             </motion.button>
 
                             {/* Variants List */}
@@ -508,21 +509,21 @@ export const Services: React.FC = () => {
                                       >
                                         {variant.name}
                                       </p>
-                                      <p className="text-xs text-gray-400">⏱️ {variant.duration || 30} دقيقة</p>
+                                      <p className="text-xs text-gray-400">⏱️ {t('services.minutes', { count: variant.duration || 30 })}</p>
                                       {(variant.service_type === 'package' || (variant.service_type == null && isPackage)) && variant.package_quantity ? (
                                         <p className="text-xs text-purple-300 mt-0.5">
                                           {variant.package_quantity} {variant.unit_label || ''}
-                                          {(variant.bonus_quantity || 0) > 0 ? ` + ${variant.bonus_quantity} بونص` : ''}
+                                          {(variant.bonus_quantity || 0) > 0 ? ` + ${variant.bonus_quantity} ${t('services.bonus_suffix')}` : ''}
                                           {(variant.expiry_value ?? 0) > 0
-                                            ? ` — صالحة ${variant.expiry_value} ${
-                                                variant.expiry_unit === 'days' ? 'يوم' : variant.expiry_unit === 'weeks' ? 'أسبوع' : 'شهر'
+                                            ? ` — ${t('services.badge_valid')} ${variant.expiry_value} ${
+                                                variant.expiry_unit === 'days' ? t('services.unit_days') : variant.expiry_unit === 'weeks' ? t('services.unit_weeks') : t('services.unit_months')
                                               }`
                                             : ''}
                                         </p>
                                       ) : null}
                                     </div>
                                     <div className="flex items-center gap-3 ms-3 flex-shrink-0">
-                                      <p className="text-pink-400 font-bold text-lg">{variant.price} ج.م</p>
+                                      <p className="text-pink-400 font-bold text-lg">{formatMoney(variant.price, i18n.language)}</p>
                                       <button
                                         onClick={() => {
                                           setEditingVariant(variant)
@@ -541,14 +542,14 @@ export const Services: React.FC = () => {
                                           setIsEditVariantOpen(true)
                                         }}
                                         className="p-1 hover:bg-blue-500/20 rounded transition"
-                                        title="تعديل"
+                                        title={t('services.edit')}
                                       >
                                         <Edit2 size={16} className="text-blue-400" />
                                       </button>
                                       <button
                                         onClick={() => handleDeleteVariant(variant.id)}
                                         className="p-1 hover:bg-red-500/10 rounded transition"
-                                        title="حذف"
+                                        title={t('services.delete')}
                                       >
                                         <X size={16} className="text-red-400" />
                                       </button>
@@ -568,7 +569,7 @@ export const Services: React.FC = () => {
           ) : (
             <GlassCard className="col-span-full">
               <div className="text-center py-12">
-                <p className="text-gray-400 mb-4">لا توجد خدمات حالياً</p>
+                <p className="text-gray-400 mb-4">{t('services.empty')}</p>
                 <motion.button
                   onClick={openAddService}
                   whileHover={{ scale: 1.05 }}
@@ -576,7 +577,7 @@ export const Services: React.FC = () => {
                   className="flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/20 rounded-lg hover:bg-gradient-to-r from-pink-600 to-pink-700/30 transition mx-auto"
                 >
                   <Plus size={20} />
-                  أضف أول خدمة
+                  {t('services.add_first')}
                 </motion.button>
               </div>
             </GlassCard>
@@ -589,16 +590,16 @@ export const Services: React.FC = () => {
       <Modal
         isOpen={isServiceModalOpen}
         onClose={() => setIsServiceModalOpen(false)}
-        title={editingService ? `تعديل: ${editingService.nameAr || ''}` : 'أضف خدمة جديدة'}
+        title={editingService ? t('services.edit_prefix', { name: editingService.nameAr || '' }) : t('services.add_service')}
         size="lg"
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm text-gray-300 mb-2">اسم الخدمة بالعربية *</label>
+              <label className="block text-sm text-gray-300 mb-2">{t('services.name_ar')}</label>
               <input
                 type="text"
-                placeholder="مثال: نبضات، جلسات ميزوثيرابي، تقشير"
+                placeholder={t('services.name_ph')}
                 value={serviceForm.nameAr}
                 onChange={(e) => setServiceForm({ ...serviceForm, nameAr: e.target.value })}
                 className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
@@ -620,27 +621,27 @@ export const Services: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm text-gray-300 mb-2">
-                السعر (ج.م)
+                {t('services.price_egp')}
                 {editingService?.id && (serviceVariantsMap[editingService.id]?.length || 0) > 0
-                  ? ' (اختياري — التفاصيل تحدد الأسعار)'
+                  ? t('services.optional')
                   : ' *'}
               </label>
               <input
                 type="number"
                 step="0.01"
                 min="0"
-                placeholder="مثال: 400"
+                placeholder={t('services.price_ph')}
                 value={serviceForm.price}
                 onChange={(e) => setServiceForm({ ...serviceForm, price: parseFloat(e.target.value.replace(',', '.')) || 0 })}
                 className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-300 mb-2">التصنيف</label>
+              <label className="block text-sm text-gray-300 mb-2">{t('services.category')}</label>
               <input
                 type="text"
                 list="category-suggestions"
-                placeholder="مثال: pulses, sessions, skincare"
+                placeholder={t('services.category_ph')}
                 value={serviceForm.category}
                 onChange={(e) => setServiceForm({ ...serviceForm, category: e.target.value })}
                 className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
@@ -656,7 +657,7 @@ export const Services: React.FC = () => {
           {/* Duration */}
           <div>
             <label className="block text-sm text-gray-300 mb-2">
-              مدة الخدمة (دقيقة)
+              {t('services.duration')}
             </label>
             <input
               type="number"
@@ -670,12 +671,12 @@ export const Services: React.FC = () => {
               }}
               className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
             />
-            <p className="text-xs text-gray-400 mt-1">الافتراضي 30 دقيقة — يستخدم كمدة افتراضية عند إنشاء حجز.</p>
+            <p className="text-xs text-gray-400 mt-1">{t('services.duration_hint')}</p>
           </div>
 
           {/* Service type toggle */}
           <div>
-            <label className="block text-sm text-gray-300 mb-2 mt-2">نوع الخدمة</label>
+            <label className="block text-sm text-gray-300 mb-2 mt-2">{t('services.type')}</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -686,7 +687,7 @@ export const Services: React.FC = () => {
                     : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
                 }`}
               >
-                خدمة عادية (تُباع مرة واحدة)
+                {t('services.type_regular')}
               </button>
               <button
                 type="button"
@@ -697,11 +698,11 @@ export const Services: React.FC = () => {
                     : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
                 }`}
               >
-                باقة / اشتراك (يُضاف لرصيد العميل)
+                {t('services.type_package')}
               </button>
             </div>
             <p className="text-xs text-gray-500 mt-1">
-              الباقات تُخزن في رصيد العميل وتُستهلك لاحقاً (جلسات / نبضات). مثال: 1000 نبضة + 150 بونص = 1150 في الرصيد.
+              {t('services.package_hint')}
             </p>
           </div>
 
@@ -714,21 +715,21 @@ export const Services: React.FC = () => {
             >
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">اسم الوحدة *</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.unit_name')}</label>
                   <input
                     type="text"
-                    placeholder="جلسة | نبضة"
+                    placeholder={t('services.unit_ph')}
                     value={serviceForm.unitLabel}
                     onChange={(e) => setServiceForm({ ...serviceForm, unitLabel: e.target.value })}
                     className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">عدد الوحدات (المدفوعة) *</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.units_paid')}</label>
                   <input
                     type="number"
                     min={1}
-                    placeholder="مثال: 1000"
+                    placeholder={t('services.units_ph')}
                     value={serviceForm.packageQuantity || ''}
                     onChange={(e) =>
                       setServiceForm({ ...serviceForm, packageQuantity: parseInt(e.target.value) || 0 })
@@ -740,11 +741,11 @@ export const Services: React.FC = () => {
 
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">البونص (إضافي)</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.bonus')}</label>
                   <input
                     type="number"
                     min={0}
-                    placeholder="مثال: 150"
+                    placeholder={t('services.bonus_ph')}
                     value={serviceForm.bonusQuantity || ''}
                     onChange={(e) =>
                       setServiceForm({ ...serviceForm, bonusQuantity: parseInt(e.target.value) || 0 })
@@ -753,11 +754,11 @@ export const Services: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">الصلاحية (كل)</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.expiry')}</label>
                   <input
                     type="number"
                     min={0}
-                    placeholder="مثال: 3"
+                    placeholder={t('services.expiry_ph')}
                     value={serviceForm.expiryValue || ''}
                     onChange={(e) =>
                       setServiceForm({ ...serviceForm, expiryValue: parseInt(e.target.value) || 0 })
@@ -766,7 +767,7 @@ export const Services: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">وحدة الصلاحية</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.expiry_unit')}</label>
                   <select
                     value={serviceForm.expiryUnit}
                     onChange={(e) =>
@@ -774,23 +775,23 @@ export const Services: React.FC = () => {
                     }
                     className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-purple-500"
                   >
-                    <option value="days">يوم</option>
-                    <option value="weeks">أسبوع</option>
-                    <option value="months">شهر</option>
+                    <option value="days">{t('services.unit_days')}</option>
+                    <option value="weeks">{t('services.unit_weeks')}</option>
+                    <option value="months">{t('services.unit_months')}</option>
                   </select>
                 </div>
               </div>
               <p className="text-xs text-purple-300">
-                ملخص: يشتري العميل {serviceForm.packageQuantity || 0} {serviceForm.unitLabel || '...'} بسعر{' '}
-                {serviceForm.price} ج.م
+                {t('services.summary')} {serviceForm.packageQuantity || 0} {serviceForm.unitLabel || '...'} {t('services.summary_at')}{' '}
+                {formatMoney(serviceForm.price, i18n.language)}
                 {serviceForm.bonusQuantity > 0
-                  ? ` + ${serviceForm.bonusQuantity} ${serviceForm.unitLabel || '...'} بونص`
+                  ? ` + ${serviceForm.bonusQuantity} ${serviceForm.unitLabel || '...'} ${t('services.bonus_suffix')}`
                   : ''}
                 {serviceForm.expiryValue > 0
-                  ? ` - صالحة ${serviceForm.expiryValue} ${
-                      serviceForm.expiryUnit === 'days' ? 'يوم' : serviceForm.expiryUnit === 'weeks' ? 'أسبوع' : 'شهر'
+                  ? ` - ${t('services.badge_valid')} ${serviceForm.expiryValue} ${
+                      serviceForm.expiryUnit === 'days' ? t('services.unit_days') : serviceForm.expiryUnit === 'weeks' ? t('services.unit_weeks') : t('services.unit_months')
                     }`
-                  : ' (بدون تاريخ صلاحية)'}
+                  : t('services.no_expiry')}
               </p>
             </motion.div>
           )}
@@ -804,7 +805,7 @@ export const Services: React.FC = () => {
               id="service-active"
             />
             <label htmlFor="service-active" className="text-sm text-gray-300">
-              الخدمة مفعلة (ظاهرة في الكاشير)
+              {t('services.active_in_pos')}
             </label>
           </div>
 
@@ -815,7 +816,7 @@ export const Services: React.FC = () => {
               whileTap={{ scale: 0.98 }}
               className="flex-1 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700 text-white rounded-lg font-semibold hover:from-pink-700 hover:to-pink-800 transition shadow-lg"
             >
-              {editingService ? '💾 حفظ التعديلات' : '✅ إضافة الخدمة'}
+              {editingService ? t('services.save_edits') : t('services.add_service_btn')}
             </motion.button>
             <motion.button
               onClick={() => setIsServiceModalOpen(false)}
@@ -823,7 +824,7 @@ export const Services: React.FC = () => {
               whileTap={{ scale: 0.98 }}
               className="flex-1 px-4 py-2 bg-white/10 text-white rounded-lg font-semibold hover:bg-white/20 transition"
             >
-              إلغاء
+              {t('services.cancel')}
             </motion.button>
           </div>
         </div>
@@ -837,15 +838,15 @@ export const Services: React.FC = () => {
           setSelectedServiceForVariant(null)
           setVariantForm({ name: '', price: 0, duration: 30, serviceType: 'package', unitLabel: '', packageQuantity: 1, bonusQuantity: 0, expiryValue: 6, expiryUnit: 'months' })
         }}
-        title={`أضف تفصيل لـ: ${selectedServiceForVariant?.nameAr || ''}`}
+        title={t('services.add_variant_for', { name: selectedServiceForVariant?.nameAr || '' })}
         size="md"
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm text-gray-300 mb-2">اسم التفصيل/الحزمة *</label>
+            <label className="block text-sm text-gray-300 mb-2">{t('services.variant_name')}</label>
             <input
               type="text"
-              placeholder="مثال: 3 جلسات + كريم، حزمة bronze، حزمة vip"
+              placeholder={t('services.variant_name_ph')}
               value={variantForm.name}
               onChange={(e) => setVariantForm({ ...variantForm, name: e.target.value })}
               className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
@@ -855,7 +856,7 @@ export const Services: React.FC = () => {
 
           {/* Service type toggle */}
           <div>
-            <label className="block text-sm text-gray-300 mb-2">نوع التفصيل</label>
+            <label className="block text-sm text-gray-300 mb-2">{t('services.variant_type')}</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -866,7 +867,7 @@ export const Services: React.FC = () => {
                     : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
                 }`}
               >
-                تفصيل عادي (سعر واحد)
+                {t('services.variant_regular')}
               </button>
               <button
                 type="button"
@@ -877,7 +878,7 @@ export const Services: React.FC = () => {
                     : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
                 }`}
               >
-                باقة (رصيد العميل)
+                {t('services.variant_package')}
               </button>
             </div>
           </div>
@@ -891,21 +892,21 @@ export const Services: React.FC = () => {
             >
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">اسم الوحدة *</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.unit_name')}</label>
                   <input
                     type="text"
-                    placeholder="جلسة | نبضة"
+                    placeholder={t('services.unit_ph')}
                     value={variantForm.unitLabel}
                     onChange={(e) => setVariantForm({ ...variantForm, unitLabel: e.target.value })}
                     className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">عدد الوحدات (المدفوعة) *</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.units_paid')}</label>
                   <input
                     type="number"
                     min={1}
-                    placeholder="مثال: 1000"
+                    placeholder={t('services.units_ph')}
                     value={variantForm.packageQuantity || ''}
                     onChange={(e) =>
                       setVariantForm({ ...variantForm, packageQuantity: parseInt(e.target.value) || 0 })
@@ -917,11 +918,11 @@ export const Services: React.FC = () => {
 
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">البونص (إضافي)</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.bonus')}</label>
                   <input
                     type="number"
                     min={0}
-                    placeholder="مثال: 150"
+                    placeholder={t('services.bonus_ph')}
                     value={variantForm.bonusQuantity || ''}
                     onChange={(e) =>
                       setVariantForm({ ...variantForm, bonusQuantity: parseInt(e.target.value) || 0 })
@@ -930,11 +931,11 @@ export const Services: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">الصلاحية (كل)</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.expiry')}</label>
                   <input
                     type="number"
                     min={0}
-                    placeholder="مثال: 3"
+                    placeholder={t('services.expiry_ph')}
                     value={variantForm.expiryValue || ''}
                     onChange={(e) =>
                       setVariantForm({ ...variantForm, expiryValue: parseInt(e.target.value) || 0 })
@@ -943,7 +944,7 @@ export const Services: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">وحدة الصلاحية</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.expiry_unit')}</label>
                   <select
                     value={variantForm.expiryUnit}
                     onChange={(e) =>
@@ -951,9 +952,9 @@ export const Services: React.FC = () => {
                     }
                     className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-purple-500"
                   >
-                    <option value="days">يوم</option>
-                    <option value="weeks">أسبوع</option>
-                    <option value="months">شهر</option>
+                    <option value="days">{t('services.unit_days')}</option>
+                    <option value="weeks">{t('services.unit_weeks')}</option>
+                    <option value="months">{t('services.unit_months')}</option>
                   </select>
                 </div>
               </div>
@@ -962,12 +963,12 @@ export const Services: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm text-gray-300 mb-2">السعر (ج.م) *</label>
+              <label className="block text-sm text-gray-300 mb-2">{t('services.variant_price')}</label>
               <input
                 type="number"
                 step="0.01"
                 min="0"
-                placeholder="مثال: 150"
+                placeholder={t('services.bonus_ph')}
                 value={variantForm.price}
                 onChange={(e) => setVariantForm({ ...variantForm, price: parseFloat(e.target.value.replace(',', '.')) || 0 })}
                 className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
@@ -975,7 +976,7 @@ export const Services: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm text-gray-300 mb-2">المدة (دقائق)</label>
+              <label className="block text-sm text-gray-300 mb-2">{t('services.variant_duration')}</label>
               <input
                 type="number"
                 placeholder="30"
@@ -993,7 +994,7 @@ export const Services: React.FC = () => {
               whileTap={{ scale: 0.98 }}
               className="flex-1 px-4 py-2 bg-green-500 text-white rounded-lg font-semibold hover:bg-green-600 transition"
             >
-              إضافة
+              {t('services.add')}
             </motion.button>
             <motion.button
               onClick={() => {
@@ -1005,7 +1006,7 @@ export const Services: React.FC = () => {
               whileTap={{ scale: 0.98 }}
               className="flex-1 px-4 py-2 bg-white/10 text-white rounded-lg font-semibold hover:bg-white/20 transition"
             >
-              إلغاء
+              {t('services.cancel')}
             </motion.button>
           </div>
         </div>
@@ -1019,15 +1020,15 @@ export const Services: React.FC = () => {
           setEditingVariant(null)
           setEditVariantForm({ name: '', price: 0, duration: 30, serviceType: 'package', unitLabel: '', packageQuantity: 1, bonusQuantity: 0, expiryValue: 6, expiryUnit: 'months' })
         }}
-        title={`تعديل: ${editingVariant?.name || ''}`}
+        title={t('services.edit_prefix', { name: editingVariant?.name || '' })}
         size="md"
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm text-gray-300 mb-2">اسم التفصيل/الحزمة *</label>
+            <label className="block text-sm text-gray-300 mb-2">{t('services.variant_name')}</label>
             <input
               type="text"
-              placeholder="مثال: 3 جلسات + كريم، حزمة bronze، حزمة vip"
+              placeholder={t('services.variant_name_ph')}
               value={editVariantForm.name}
               onChange={(e) => setEditVariantForm({ ...editVariantForm, name: e.target.value })}
               className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
@@ -1037,7 +1038,7 @@ export const Services: React.FC = () => {
 
           {/* Service type toggle */}
           <div>
-            <label className="block text-sm text-gray-300 mb-2">نوع التفصيل</label>
+            <label className="block text-sm text-gray-300 mb-2">{t('services.variant_type')}</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -1048,7 +1049,7 @@ export const Services: React.FC = () => {
                     : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
                 }`}
               >
-                تفصيل عادي (سعر واحد)
+                {t('services.variant_regular')}
               </button>
               <button
                 type="button"
@@ -1059,7 +1060,7 @@ export const Services: React.FC = () => {
                     : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
                 }`}
               >
-                باقة (رصيد العميل)
+                {t('services.variant_package')}
               </button>
             </div>
           </div>
@@ -1073,21 +1074,21 @@ export const Services: React.FC = () => {
             >
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">اسم الوحدة *</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.unit_name')}</label>
                   <input
                     type="text"
-                    placeholder="جلسة | نبضة"
+                    placeholder={t('services.unit_ph')}
                     value={editVariantForm.unitLabel}
                     onChange={(e) => setEditVariantForm({ ...editVariantForm, unitLabel: e.target.value })}
                     className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">عدد الوحدات (المدفوعة) *</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.units_paid')}</label>
                   <input
                     type="number"
                     min={1}
-                    placeholder="مثال: 1000"
+                    placeholder={t('services.units_ph')}
                     value={editVariantForm.packageQuantity || ''}
                     onChange={(e) =>
                       setEditVariantForm({ ...editVariantForm, packageQuantity: parseInt(e.target.value) || 0 })
@@ -1099,11 +1100,11 @@ export const Services: React.FC = () => {
 
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">البونص (إضافي)</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.bonus')}</label>
                   <input
                     type="number"
                     min={0}
-                    placeholder="مثال: 150"
+                    placeholder={t('services.bonus_ph')}
                     value={editVariantForm.bonusQuantity || ''}
                     onChange={(e) =>
                       setEditVariantForm({ ...editVariantForm, bonusQuantity: parseInt(e.target.value) || 0 })
@@ -1112,11 +1113,11 @@ export const Services: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">الصلاحية (كل)</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.expiry')}</label>
                   <input
                     type="number"
                     min={0}
-                    placeholder="مثال: 3"
+                    placeholder={t('services.expiry_ph')}
                     value={editVariantForm.expiryValue || ''}
                     onChange={(e) =>
                       setEditVariantForm({ ...editVariantForm, expiryValue: parseInt(e.target.value) || 0 })
@@ -1125,7 +1126,7 @@ export const Services: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-gray-300 mb-2">وحدة الصلاحية</label>
+                  <label className="block text-sm text-gray-300 mb-2">{t('services.expiry_unit')}</label>
                   <select
                     value={editVariantForm.expiryUnit}
                     onChange={(e) =>
@@ -1133,9 +1134,9 @@ export const Services: React.FC = () => {
                     }
                     className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-purple-500"
                   >
-                    <option value="days">يوم</option>
-                    <option value="weeks">أسبوع</option>
-                    <option value="months">شهر</option>
+                    <option value="days">{t('services.unit_days')}</option>
+                    <option value="weeks">{t('services.unit_weeks')}</option>
+                    <option value="months">{t('services.unit_months')}</option>
                   </select>
                 </div>
               </div>
@@ -1144,12 +1145,12 @@ export const Services: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm text-gray-300 mb-2">السعر (ج.م) *</label>
+              <label className="block text-sm text-gray-300 mb-2">{t('services.variant_price')}</label>
               <input
                 type="number"
                 step="0.01"
                 min="0"
-                placeholder="مثال: 150"
+                placeholder={t('services.bonus_ph')}
                 value={editVariantForm.price}
                 onChange={(e) => setEditVariantForm({ ...editVariantForm, price: parseFloat(e.target.value.replace(',', '.')) || 0 })}
                 className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
@@ -1157,7 +1158,7 @@ export const Services: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm text-gray-300 mb-2">المدة (دقائق)</label>
+              <label className="block text-sm text-gray-300 mb-2">{t('services.variant_duration')}</label>
               <input
                 type="number"
                 placeholder="30"
@@ -1175,7 +1176,7 @@ export const Services: React.FC = () => {
               whileTap={{ scale: 0.98 }}
               className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg font-semibold hover:bg-blue-600 transition"
             >
-              حفظ التعديلات
+              {t('services.save_edits')}
             </motion.button>
             <motion.button
               onClick={() => {
@@ -1187,7 +1188,7 @@ export const Services: React.FC = () => {
               whileTap={{ scale: 0.98 }}
               className="flex-1 px-4 py-2 bg-white/10 text-white rounded-lg font-semibold hover:bg-white/20 transition"
             >
-              إلغاء
+              {t('services.cancel')}
             </motion.button>
           </div>
         </div>
@@ -1198,10 +1199,10 @@ export const Services: React.FC = () => {
         isOpen={!!variantToDeleteId}
         onClose={() => setVariantToDeleteId(null)}
         onConfirm={handleConfirmDeleteVariant}
-        title="حذف التفصيل"
-        description="هل تريد حذف هذا التفصيل؟ سيتم حذفه من الخدمة ولا يمكن التراجع عن هذا الإجراء."
-        confirmText="حذف"
-        cancelText="إلغاء"
+        title={t('services.delete_variant_title')}
+        description={t('services.delete_variant_desc')}
+        confirmText={t('services.delete')}
+        cancelText={t('services.cancel')}
         variant="danger"
       />
 
@@ -1210,10 +1211,10 @@ export const Services: React.FC = () => {
         isOpen={!!serviceToDeleteId}
         onClose={() => setServiceToDeleteId(null)}
         onConfirm={handleConfirmDeleteService}
-        title="حذف الخدمة"
-        description="هل تريد حذف هذه الخدمة وجميع تفاصيلها؟ لا يمكن التراجع عن هذا الإجراء."
-        confirmText="حذف"
-        cancelText="إلغاء"
+        title={t('services.delete_service_title')}
+        description={t('services.delete_service_desc')}
+        confirmText={t('services.delete')}
+        cancelText={t('services.cancel')}
         variant="danger"
       />
 
@@ -1222,10 +1223,10 @@ export const Services: React.FC = () => {
         isOpen={isDeleteAllOpen}
         onClose={() => setIsDeleteAllOpen(false)}
         onConfirm={handleConfirmDeleteAllServices}
-        title="حذف جميع الخدمات"
-        description={`هل تريد بالفعل حذف جميع الخدمات (${services.length} خدمة)؟ هذا الإجراء لا يمكن التراجع عنه!`}
-        confirmText="حذف"
-        cancelText="إلغاء"
+        title={t('services.delete_all_title')}
+        description={t('services.delete_all_desc', { count: services.length })}
+        confirmText={t('services.delete')}
+        cancelText={t('services.cancel')}
         variant="danger"
       />
     </div>
