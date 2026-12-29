@@ -11,9 +11,10 @@ import type { AnalyticsSummaryResponse } from '../../utils/analyticsData'
  * the `analytics_summary` function in ANALYTICS_SUMMARY_RPC.sql, which returns
  * the totals and the breakdowns already aggregated.
  *
- * Until that function exists in the database, keep
- * USE_ANALYTICS_RPC = false in Analytics.tsx and the page aggregates rows
- * client-side as before.
+ * The page calls this on every load and falls back to client-side aggregation
+ * when the function is missing or errors, so the SQL can be run before or
+ * after the deploy without a code change. `retry: false` keeps a missing
+ * function from being asked twice.
  */
 export const useAnalyticsSummary = (opts: {
   dateFrom: string
@@ -25,6 +26,8 @@ export const useAnalyticsSummary = (opts: {
   return useQuery<AnalyticsSummaryResponse>({
     queryKey: ['analytics-summary', clinicId, opts.dateFrom, opts.dateTo],
     enabled: opts.enabled && !!clinicId,
+    retry: false,
+    staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('analytics_summary', {
         p_clinic_id: clinicId,

@@ -28,10 +28,13 @@ import { buildModel, modelFromSummary } from '../utils/analyticsData'
 import { formatCount, formatDayLong, formatMoney } from '../utils/formatCurrency'
 
 /**
- * Flip to true once ANALYTICS_SUMMARY_RPC.sql has been run in Supabase.
- * Then the page stops pulling raw rows (and stops being capped at 1000 of them).
+ * 'auto' asks the database for the pre-aggregated summary on every load and
+ * falls back to aggregating the fetched rows when the function is not there
+ * yet or errors. That makes the page correct at any volume as soon as
+ * ANALYTICS_SUMMARY_RPC.sql has been run, with no code change in between.
+ * 'off' is a hard switch that never calls the function.
  */
-const USE_ANALYTICS_RPC = false
+const ANALYTICS_RPC: 'auto' | 'off' = 'auto'
 
 export const Analytics: React.FC = () => {
   const { t, i18n } = useTranslation()
@@ -64,14 +67,20 @@ export const Analytics: React.FC = () => {
 
   const { transactions, loading: txLoading } = useTransactions({ dateFrom, dateTo })
   const { expenses, loading: exLoading } = useExpenses({ dateFrom, dateTo })
-  const summary = useAnalyticsSummary({ dateFrom, dateTo, enabled: USE_ANALYTICS_RPC })
+  const summary = useAnalyticsSummary({ dateFrom, dateTo, enabled: ANALYTICS_RPC === 'auto' })
+  // Server aggregation only wins when it actually answered.
+  const fromRpc =
+    ANALYTICS_RPC === 'auto' &&
+    summary.isSuccess &&
+    !!summary.data &&
+    Object.keys(summary.data).length > 0
 
   const model = useMemo(() => {
-    if (USE_ANALYTICS_RPC && summary.data) return modelFromSummary(summary.data, dateFrom, dateTo)
+    if (fromRpc && summary.data) return modelFromSummary(summary.data, dateFrom, dateTo)
     return buildModel({ transactions, expenses, from: dateFrom, to: dateTo })
-  }, [transactions, expenses, summary.data, dateFrom, dateTo])
+  }, [transactions, expenses, summary.data, fromRpc, dateFrom, dateTo])
 
-  const loading = USE_ANALYTICS_RPC ? summary.isLoading : txLoading || exLoading
+  const loading = fromRpc ? false : txLoading || exLoading
   const isDay = range === 'day'
 
   const selectPreset = (key: RangeKey) => {
