@@ -45,7 +45,7 @@ export const QueueDisplay: React.FC = () => {
                 className="w-24 h-24 sm:w-28 sm:h-28 object-contain rounded-full mx-auto mb-6"
               />
               <h1 className="text-4xl md:text-6xl font-bold text-white mb-4">
-                {t('bookings:queueAhead') || 'أمامك في الدور'}
+                {t('bookings.queueAhead') || 'أمامك في الدور'}
               </h1>
               <p className="text-slate-400 text-lg">
                 {t('common:today') || 'اليوم'}
@@ -61,7 +61,7 @@ export const QueueDisplay: React.FC = () => {
               >
                 <Users className="w-12 h-12 text-blue-200 mx-auto mb-4" />
                 <p className="text-blue-200 text-lg font-semibold mb-3">
-                  {t('bookings:queueAhead') || 'أمامك في الدور'}
+                  {t('bookings.queueAhead') || 'أمامك في الدور'}
                 </p>
                 <motion.div
                   key={queueInfo.peopleAhead}
@@ -74,8 +74,8 @@ export const QueueDisplay: React.FC = () => {
                 </motion.div>
                 <p className="text-blue-200 text-sm mt-4">
                   {queueInfo.peopleAhead === 0
-                    ? t('bookings:yourTurn') || 'دورك الآن'
-                    : `${queueInfo.peopleAhead} ${t('bookings:person') || 'شخص'}`}
+                    ? t('bookings.yourTurn') || 'دورك الآن'
+                    : `${queueInfo.peopleAhead} ${t('bookings.person') || 'شخص'}`}
                 </p>
               </motion.div>
 
@@ -86,7 +86,7 @@ export const QueueDisplay: React.FC = () => {
               >
                 <Clock className="w-12 h-12 text-amber-200 mx-auto mb-4" />
                 <p className="text-amber-200 text-lg font-semibold mb-3">
-                  {t('bookings:expectedWait') || 'الانتظار المتوقع'}
+                  {t('bookings.expectedWait') || 'الانتظار المتوقع'}
                 </p>
                 <motion.div
                   key={queueInfo.waitingMinutes}
@@ -98,7 +98,7 @@ export const QueueDisplay: React.FC = () => {
                   {queueInfo.waitingMinutes}
                 </motion.div>
                 <p className="text-amber-200 text-sm mt-4">
-                  {t('bookings:minute') || 'دقيقة'}
+                  {t('bookings.minute') || 'دقيقة'}
                 </p>
               </motion.div>
 
@@ -109,7 +109,7 @@ export const QueueDisplay: React.FC = () => {
               >
                 <Zap className="w-12 h-12 text-green-200 mx-auto mb-4" />
                 <p className="text-green-200 text-lg font-semibold mb-3">
-                  {t('bookings:expectedTime') || 'الوقت المتوقع'}
+                  {t('bookings.expectedTime') || 'الوقت المتوقع'}
                 </p>
                 <motion.div
                   key={queueInfo.estimatedTime}
@@ -120,7 +120,7 @@ export const QueueDisplay: React.FC = () => {
                   {queueInfo.estimatedTime}
                 </motion.div>
                 <p className="text-green-200 text-sm mt-4">
-                  {t('bookings:completionTime') || 'وقت الانتهاء'}
+                  {t('bookings.completionTime') || 'وقت الانتهاء'}
                 </p>
               </motion.div>
             </div>
@@ -134,7 +134,7 @@ export const QueueDisplay: React.FC = () => {
               <div className="flex items-center gap-3">
                 <Clock className="w-6 h-6 text-slate-400" />
                 <span className="text-slate-300 text-xl">
-                  {t('bookings:currentTime') || 'الوقت الحالي'}
+                  {t('bookings.currentTime') || 'الوقت الحالي'}
                 </span>
               </div>
               <motion.div
@@ -163,13 +163,13 @@ export const QueueDisplay: React.FC = () => {
                   <AlertCircle className="w-8 h-8 text-blue-400 flex-shrink-0 mt-1" />
                   <div>
                     <p className="text-xl text-blue-200 font-semibold mb-2">
-                      {t('bookings:waiting') || 'في الانتظار'}
+                      {t('bookings.waiting') || 'في الانتظار'}
                     </p>
                     <p className="text-blue-200 text-lg">
                       {queueInfo.peopleAhead === 0
-                        ? t('bookings:noQueue') ||
+                        ? t('bookings.noQueue') ||
                           'لا يوجد انتظار حالياً. دورك الآن!'
-                        : `هناك ${queueInfo.peopleAhead} ${t('bookings:person') || 'شخص'} أمامك. الوقت المتوقع للانتظار حوالي ${queueInfo.waitingMinutes} ${t('bookings:minute') || 'دقيقة'}.`}
+                        : `هناك ${queueInfo.peopleAhead} ${t('bookings.person') || 'شخص'} أمامك. الوقت المتوقع للانتظار حوالي ${queueInfo.waitingMinutes} ${t('bookings.minute') || 'دقيقة'}.`}
                     </p>
                   </div>
                 </motion.div>
@@ -184,10 +184,10 @@ export const QueueDisplay: React.FC = () => {
                   <CheckCircle2 className="w-8 h-8 text-green-400 flex-shrink-0 mt-1" />
                   <div>
                     <p className="text-xl text-green-200 font-semibold mb-2">
-                      {t('bookings:yourTurn') || 'دورك الآن'}
+                      {t('bookings.yourTurn') || 'دورك الآن'}
                     </p>
                     <p className="text-green-200 text-lg">
-                      {t('bookings:noQueue') ||
+                      {t('bookings.noQueue') ||
                         'لا يوجد انتظار حالياً. نحن مستعدون لاستقبالك!'}
                     </p>
                   </div>
@@ -234,7 +234,7 @@ export const QueueDisplay: React.FC = () => {
               {queueInfo.peopleAhead}
             </p>
             <p className="text-xs text-blue-200">
-              {t('bookings:queue') || 'الدور'}
+              {t('bookings.queue') || 'الدور'}
             </p>
           </div>
 
@@ -245,7 +245,7 @@ export const QueueDisplay: React.FC = () => {
               {queueInfo.waitingMinutes}m
             </p>
             <p className="text-xs text-amber-200">
-              {t('bookings:wait') || 'انتظار'}
+              {t('bookings.wait') || 'انتظار'}
             </p>
           </div>
 
@@ -256,7 +256,7 @@ export const QueueDisplay: React.FC = () => {
               {queueInfo.estimatedTime}
             </p>
             <p className="text-xs text-green-200">
-              {t('bookings:ready') || 'جاهز'}
+              {t('bookings.ready') || 'جاهز'}
             </p>
           </div>
         </div>
