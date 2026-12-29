@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatMoney as formatMoneyShared } from '../utils/formatCurrency'
-import { GlassCard } from '../components/ui/GlassCard'
+import { Card } from '../components/ui/ds/Card'
 import { Modal } from '../components/ui/Modal'
 import { Badge } from '../components/ui/Badge'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -471,7 +471,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
   return (
     <div className="space-y-6">
       <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl sm:text-3xl font-bold text-white">{t('clients.title')}</h1>
+        <h1 className="ds-page-title">{t('clients.title')}</h1>
         <span className="text-gray-400 text-sm order-3 sm:order-none w-full sm:w-auto">
           {t('clients.summary', { total: totalCount, shown: filteredClients.length })}
         </span>
@@ -479,7 +479,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
           onClick={() => setIsModalOpen(true)}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/20 rounded-lg whitespace-nowrap"
+          className="ds-btn ds-btn--primary whitespace-nowrap"
         >
           <Plus size={20} />
           {t('clients.add_client')}
@@ -487,7 +487,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
       </motion.div>
 
       {/* Search */}
-      <GlassCard>
+      <Card>
         <input
           type="text"
           placeholder={t('common.search')}
@@ -495,13 +495,13 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
           onChange={(e) => setSearchQuery(e.target.value)}
           className="w-full"
         />
-      </GlassCard>
+      </Card>
 
       {/* Filters */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white/5 border border-white/10 rounded-lg p-4 space-y-4"
+        className="bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] p-4 space-y-4"
       >
         <div className="flex items-center gap-2 text-white font-bold mb-3">
           <Filter size={20} />
@@ -515,7 +515,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
             <select
               value={vipFilter}
               onChange={(e) => setVipFilter(e.target.value as any)}
-              className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded text-white text-sm"
+              className="w-full px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm"
             >
               <option value="all">{t('clients.all')}</option>
               <option value="vip">{t('clients.vip_only')}</option>
@@ -529,7 +529,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
             <select
               value={birthdayMonth}
               onChange={(e) => setBirthdayMonth(e.target.value)}
-              className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded text-white text-sm"
+              className="w-full px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm"
             >
               <option value="">{t('clients.all_months')}</option>
               <option value="1">{t('clients.month_1')}</option>
@@ -553,7 +553,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortBy)}
-              className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded text-white text-sm"
+              className="w-full px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm"
             >
               <option value="recent">{t('clients.recent')}</option>
               <option value="name">{t('clients.sort_name')}</option>
@@ -573,7 +573,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                   setSortBy('recent')
                   setSearchQuery('')
                 }}
-                className="w-full px-3 py-2 bg-white/10 hover:bg-white/20 border border-white/20 rounded text-white text-sm transition"
+                className="w-full px-3 py-2 bg-[var(--ds-surface-raised)] hover:bg-white/20 border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm transition"
               >
                 {t('clients.clear_filters')}
               </button>
@@ -599,7 +599,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: idx * 0.05}}
             >
-              <GlassCard
+              <Card
                 onClick={() => handleViewDetails(client)}
                 className="cursor-pointer"
               >
@@ -625,7 +625,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                         e.stopPropagation()
                         handleEditClick(client)
                       }}
-                      className="p-2 hover:bg-white/10 rounded transition"
+                      className="p-2 hover:bg-white/20 rounded-[var(--ds-radius-sm)] transition"
                       title="Edit"
                     >
                       <Edit2 size={18} className="text-gray-400" />
@@ -635,14 +635,14 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                         e.stopPropagation()
                         handleDelete(client.id!)
                       }}
-                      className="p-2 hover:bg-red-500/10 rounded transition"
+                      className="p-2 hover:bg-red-500/10 rounded-[var(--ds-radius-sm)] transition"
                       title="Delete"
                     >
                       <Trash2 size={18} className="text-red-400" />
                     </button>
                   </div>
                 </div>
-              </GlassCard>
+              </Card>
             </motion.div>
           ))}
         </div>
@@ -653,7 +653,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
         <button
           onClick={() => setPage(Math.max(0, page - 1))}
           disabled={page <= 0}
-          className="px-3 py-1.5 bg-white/10 text-white rounded-lg disabled:opacity-40"
+          className="px-3 py-1.5 bg-[var(--ds-surface-raised)] text-white rounded-[var(--ds-radius-sm)] disabled:opacity-40"
         >
           {t('clients.prev')}
         </button>
@@ -663,7 +663,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
         <button
           onClick={() => setPage(Math.min(totalPages - 1, page + 1))}
           disabled={page >= totalPages - 1}
-          className="px-3 py-1.5 bg-white/10 text-white rounded-lg disabled:opacity-40"
+          className="px-3 py-1.5 bg-[var(--ds-surface-raised)] text-white rounded-[var(--ds-radius-sm)] disabled:opacity-40"
         >
           {t('clients.next')}
         </button>
@@ -702,7 +702,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
             />
             <div className="text-center text-gray-400 text-xs mt-1">{t('clients.birth_ph')}</div>
           </div>
-          <div className="flex items-center gap-3 p-3 bg-white/5 rounded-lg">
+          <div className="flex items-center gap-3 p-3 bg-[var(--ds-surface-raised)] rounded-[var(--ds-radius-sm)]">
             <label className="text-white text-sm font-medium">{t('clients.vip_client')}</label>
             <button
               type="button"
@@ -738,13 +738,13 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
           <div className="flex gap-3 pt-4">
             <button
               onClick={() => setIsModalOpen(false)}
-              className="flex-1 px-4 py-3 border border-white/20 rounded-lg hover:bg-white/5 transition font-medium text-gray-300"
+              className="flex-1 px-4 py-3 border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] hover:bg-[var(--ds-surface-raised)] transition font-medium text-gray-300"
             >
               {t('common.cancel')}
             </button>
             <button
               onClick={handleAddClient}
-              className="flex-1 px-4 py-3 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/30 rounded-lg hover:bg-gradient-to-r from-pink-600 to-pink-700/30 transition font-bold"
+              className="flex-1 px-4 py-3 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/30 rounded-[var(--ds-radius-sm)] hover:bg-gradient-to-r from-pink-600 to-pink-700/30 transition font-bold"
             >
               {t('common.save')}
             </button>
@@ -789,7 +789,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
             />
             <div className="text-center text-gray-400 text-xs mt-1">{t('clients.birth_ph')}</div>
           </div>
-          <div className="flex items-center gap-3 p-3 bg-white/5 rounded-lg">
+          <div className="flex items-center gap-3 p-3 bg-[var(--ds-surface-raised)] rounded-[var(--ds-radius-sm)]">
             <label className="text-white text-sm font-medium">{t('clients.vip_client')}</label>
             <button
               type="button"
@@ -829,13 +829,13 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                 setEditingclient_id(null)
                 setEditFormData({ name: '', phone: '', email: '', birthday: '', is_vip: false })
               }}
-              className="flex-1 px-4 py-3 border border-white/20 rounded-lg hover:bg-white/5 transition font-medium text-gray-300"
+              className="flex-1 px-4 py-3 border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] hover:bg-[var(--ds-surface-raised)] transition font-medium text-gray-300"
             >
               {t('common.cancel')}
             </button>
             <button
               onClick={handleUpdateClient}
-              className="flex-1 px-4 py-3 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/30 rounded-lg hover:bg-gradient-to-r from-pink-600 to-pink-700/30 transition font-bold"
+              className="flex-1 px-4 py-3 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/30 rounded-[var(--ds-radius-sm)] hover:bg-gradient-to-r from-pink-600 to-pink-700/30 transition font-bold"
             >
               {t('common.save')}
             </button>
@@ -861,21 +861,21 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
           <div className="space-y-6">
             {/* Client Summary */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-white/5 p-4 rounded-lg">
+              <div className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)]">
                 <p className="text-xs text-gray-400 mb-1">{t('clients.visits')}</p>
                 <p className="text-2xl font-bold text-pink-400">{selectedClientForDetail.total_visits}</p>
               </div>
-              <div className="bg-white/5 p-4 rounded-lg">
+              <div className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)]">
                 <p className="text-xs text-gray-400 mb-1">{t('clients.total_spent')}</p>
                 <p className="text-2xl font-bold text-pink-400">{formatMoneyShared(selectedClientForDetail.total_spent, i18n.language)}</p>
               </div>
-              <div className="bg-white/5 p-4 rounded-lg">
+              <div className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)]">
                 <p className="text-xs text-gray-400 mb-1">{t('clients.status')}</p>
                 <p className="text-2xl font-bold text-pink-400">
                   {selectedClientForDetail.is_vip ? `VIP ⭐` : t('clients.status_regular')}
                 </p>
               </div>
-              <div className="bg-white/5 p-4 rounded-lg">
+              <div className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)]">
                 <p className="text-xs text-gray-400 mb-1">{t('clients.owed')}</p>
                 <p className={`text-2xl font-bold ${(selectedClientForDetail.balance_due || 0) > 0 ? 'text-red-300' : 'text-green-300'}`}>
                   {duesSupported ? formatMoneyShared(selectedClientForDetail.balance_due || 0, i18n.language) : '—'}
@@ -884,9 +884,9 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
             </div>
 
             {/* Money owed: record a payment against the ledger */}
-            <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+            <div className="bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-md)] p-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
-                <h3 className="text-base font-bold text-white">{t('clients.record_payment')}</h3>
+                <h3 className="ds-section-title">{t('clients.record_payment')}</h3>
                 {!duesSupported && (
                   <span className="text-[11px] font-semibold text-amber-300/90">{t('clients.owed_unavailable')}</span>
                 )}
@@ -899,18 +899,18 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                     onChange={(e) => setDueAmount(e.target.value)}
                     inputMode="decimal"
                     placeholder={t('clients.payment_amount')}
-                    className="w-full sm:w-32 px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm placeholder:text-gray-500"
+                    className="w-full sm:w-32 px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm placeholder:text-gray-500"
                   />
                   <input
                     value={dueNote}
                     onChange={(e) => setDueNote(e.target.value)}
                     placeholder={t('clients.payment_note')}
-                    className="flex-1 px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm placeholder:text-gray-500"
+                    className="flex-1 px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm placeholder:text-gray-500"
                   />
                   <button
                     onClick={handleRecordPayment}
                     disabled={savingPayment || !(parseFloat(dueAmount) > 0)}
-                    className="px-4 py-2 bg-green-600/80 hover:bg-green-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition"
+                    className="px-4 py-2 bg-green-600/80 hover:bg-green-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-[var(--ds-radius-sm)] transition"
                   >
                     {t('clients.record_payment')}
                   </button>
@@ -922,7 +922,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
               {duesTableSupported && clientDues.length > 0 && (
                 <ul className="mt-3 space-y-1.5">
                   {clientDues.slice(0, 5).map((d) => (
-                    <li key={d.id} className="flex items-center justify-between gap-2 text-xs bg-black/20 rounded-lg px-3 py-1.5">
+                    <li key={d.id} className="flex items-center justify-between gap-2 text-xs bg-black/20 rounded-[var(--ds-radius-sm)] px-3 py-1.5">
                       <span className="text-gray-300 truncate">
                         {d.kind === 'payment'
                           ? t('clients.due_payment')
@@ -949,7 +949,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
               const totalLots     = clientBalance.reduce((s, b) => s + (b.total_purchases || b.active_purchases || 0), 0)
               return (
                 <div>
-                  <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                  <h3 className="ds-section-title">
                     <RefreshCw size={20} className="text-purple-400" />
                     {t('clients.balances')}
                   </h3>
@@ -963,7 +963,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                         sub: totalExpired > 0 ? t('clients.expired_count', { count: totalExpired }) : undefined, subColor: 'text-red-300' },
                       { label: t('clients.lots_count'), value: totalLots, color: 'text-sky-300' },
                     ].map((s) => (
-                      <div key={s.label} className="bg-white/5 border border-white/10 rounded-lg p-3 text-center">
+                      <div key={s.label} className="bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] p-3 text-center">
                         <p className="text-xs text-gray-400">{s.label}</p>
                         <p className={`text-xl font-bold mt-1 ${s.color}`}>{s.value}</p>
                         {s.sub && <p className={`text-[11px] font-semibold mt-1 ${s.subColor}`}>{s.sub}</p>}
@@ -989,7 +989,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                       const lots = balancePurchases[bKey] || []
 
                       return (
-                        <div key={bKey} className="bg-gradient-to-br from-purple-500/10 to-pink-500/5 rounded-lg border border-purple-500/20 overflow-hidden">
+                        <div key={bKey} className="bg-gradient-to-br from-purple-500/10 to-pink-500/5 rounded-[var(--ds-radius-sm)] border border-purple-500/20 overflow-hidden">
                           {/* Header row */}
                           <div className="p-4">
                             <div className="flex items-start justify-between gap-2">
@@ -999,7 +999,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                                   <span className={`text-3xl font-bold ${(b.remaining || 0) > 0 ? 'text-purple-300' : 'text-gray-500'}`}>{b.remaining}</span>
                                   <span className="text-sm text-gray-400">{b.unit_label || ''}</span>
                                   {(b.expired_quantity || 0) > 0 && (
-                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/30">
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-[var(--ds-radius-sm)] bg-red-500/20 text-red-300 border border-red-500/30">
                                       {t('clients.expired_short', { count: b.expired_quantity })}
                                     </span>
                                   )}
@@ -1023,7 +1023,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                                 {(b.remaining || 0) > 0 ? (
                                   <button
                                     onClick={() => handleConsumeBalance(b)}
-                                    className="text-[11px] flex items-center gap-1 px-2 py-1 bg-pink-600/20 text-pink-300 border border-pink-500/30 rounded-lg hover:bg-pink-600/30 transition whitespace-nowrap"
+                                    className="text-[11px] flex items-center gap-1 px-2 py-1 bg-pink-600/20 text-pink-300 border border-pink-500/30 rounded-[var(--ds-radius-sm)] hover:bg-pink-600/30 transition whitespace-nowrap"
                                     title={t('clients.consume_title')}
                                   >
                                     <MinusCircle size={12} />
@@ -1031,7 +1031,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                                   </button>
                                 ) : (
                                   <span
-                                    className="text-[11px] flex items-center gap-1 px-2 py-1 bg-white/5 text-gray-500 border border-white/10 rounded-lg whitespace-nowrap"
+                                    className="text-[11px] flex items-center gap-1 px-2 py-1 bg-[var(--ds-surface-raised)] text-gray-500 border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] whitespace-nowrap"
                                     title={t('clients.consume_unavailable_title')}
                                   >
                                     <MinusCircle size={12} />
@@ -1040,7 +1040,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                                 )}
                                 <button
                                   onClick={toggleExpand}
-                                  className="text-[11px] flex items-center gap-1 px-2 py-1 bg-white/10 text-gray-300 border border-white/20 rounded-lg hover:bg-white/15 transition whitespace-nowrap"
+                                  className="text-[11px] flex items-center gap-1 px-2 py-1 bg-[var(--ds-surface-raised)] text-gray-300 border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] hover:bg-white/15 transition whitespace-nowrap"
                                 >
                                   {isExpanded ? t('clients.hide') : t('clients.lots_toggle', { count: lots.length })}
                                 </button>
@@ -1076,7 +1076,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                                         </div>
                                         <div className="flex items-center gap-3 flex-shrink-0">
                                           <span className="text-purple-300 font-semibold">{lot.remaining_quantity}/{lot.total_quantity}</span>
-                                          <span className={`${statusClass} px-1.5 py-0.5 rounded font-medium`}>
+                                          <span className={`${statusClass} px-1.5 py-0.5 rounded-[var(--ds-radius-sm)] font-medium`}>
                                             {statusLabel}
                                           </span>
                                         </div>
@@ -1097,7 +1097,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
 
             {/* Appointment History */}
             <div>
-              <h3 className="text-lg font-bold text-white mb-4">{t('clients.history')}</h3>
+              <h3 className="ds-section-title">{t('clients.history')}</h3>
               <Skeleton loading={detailLoading} skeleton={<DetailHistorySkeleton rows={3} />}>
               {clientTransactions.length > 0 ? (
                 <div className="space-y-3 max-h-80 overflow-y-auto">
@@ -1112,7 +1112,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                       : tx.status || t('clients.complete')
 
                     return (
-                      <div key={tx.id || idx} className="bg-white/5 p-4 rounded-lg border border-white/10">
+                      <div key={tx.id || idx} className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border)]">
                         <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
                           <div className="flex items-center gap-2">
                             <Calendar size={16} className="text-pink-400" />
@@ -1149,7 +1149,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                           )}
                         </div>
 
-                        <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                        <div className="flex items-center justify-between pt-2 border-t border-[var(--ds-border)]">
                           <span className="text-lg font-bold text-pink-400">{formatMoney(tx.total)}</span>
                           <div className="flex gap-2 flex-wrap">
                             <Badge label={paid ? t('clients.paid') : t('clients.unpaid')} variant={paid ? 'success' : 'danger'} size="sm" />
@@ -1170,7 +1170,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
 
             {/* Unified History Timeline (sales + consumptions + adjustments) */}
             <div>
-              <h3 className="text-lg font-bold text-white mb-4">{t('clients.client_log')}</h3>
+              <h3 className="ds-section-title">{t('clients.client_log')}</h3>
 
               <Skeleton loading={detailLoading} skeleton={<DetailHistorySkeleton rows={4} />}>
               {(() => {
@@ -1225,7 +1225,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                         const serviceNames = getTransactionServiceNames(tx)
                         const doctorName = getDoctorName(tx)
                         return (
-                          <div key={e.key} className="bg-white/5 p-4 rounded-lg border border-white/10">
+                          <div key={e.key} className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border)]">
                             <div className="flex items-start justify-between flex-wrap gap-2">
                               <div className="flex items-center gap-2 text-sm">
                                 <Receipt size={16} className="text-pink-400" />
@@ -1253,7 +1253,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                               )}
                             </div>
 
-<div className="flex items-center justify-between mt-3 pt-2 border-t border-white/10">
+<div className="flex items-center justify-between mt-3 pt-2 border-t border-[var(--ds-border)]">
                                 <div className="flex items-center gap-2">
                                   <span className="text-lg font-bold text-pink-400">{formatMoney(tx.total)}</span>
                                   <Badge
@@ -1269,7 +1269,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                                       <button
                                         onClick={() => handleApproveTransaction(tx.id)}
                                         disabled={approvingTxId === tx.id}
-                                        className="text-[11px] flex items-center gap-1 px-2 py-1 bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 rounded-lg hover:bg-emerald-600/30 transition disabled:opacity-60"
+                                        className="text-[11px] flex items-center gap-1 px-2 py-1 bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 rounded-[var(--ds-radius-sm)] hover:bg-emerald-600/30 transition disabled:opacity-60"
                                         title={t('clients.approve_title')}
                                       >
                                         {approvingTxId === tx.id ? (
@@ -1294,7 +1294,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                       if (e.kind === 'consumption' && e.cons) {
                         const c = e.cons
                         return (
-                          <div key={e.key} className="bg-amber-500/5 p-4 rounded-lg border border-amber-500/20">
+                          <div key={e.key} className="bg-amber-500/5 p-4 rounded-[var(--ds-radius-sm)] border border-amber-500/20">
                             <div className="flex items-start justify-between flex-wrap gap-2">
                               <div className="flex items-center gap-2 text-sm">
                                 <MinusCircle size={16} className="text-amber-400" />
@@ -1314,7 +1314,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                         const a = e.adj
                         const positive = (a.delta || 0) > 0
                         return (
-                          <div key={e.key} className="bg-sky-500/5 p-4 rounded-lg border border-sky-500/20">
+                          <div key={e.key} className="bg-sky-500/5 p-4 rounded-[var(--ds-radius-sm)] border border-sky-500/20">
                             <div className="flex items-start justify-between flex-wrap gap-2">
                               <div className="flex items-center gap-2 text-sm">
                                 <RefreshCw size={16} className="text-sky-400" />
@@ -1340,7 +1340,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
 
             {/* Customer Notes Section */}
             <div>
-              <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+              <h3 className="ds-section-title">
                 <MessageSquare size={20} className="text-pink-400" />
                 {t('clients.notes_title')}
               </h3>
@@ -1352,12 +1352,12 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                   onChange={(e) => setNewNoteText(e.target.value)}
                   placeholder={t('clients.note_ph')}
                   rows={3}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-400 resize-none focus:outline-none focus:border-pink-500/50 transition"
+                  className="w-full px-4 py-3 bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-400 resize-none focus:outline-none focus:border-pink-500/50 transition"
                 />
                 <button
                   onClick={handleAddNote}
                   disabled={!newNoteText.trim() || isAddingNote}
-                  className="mt-2 flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/30 rounded-lg hover:bg-pink-600/20 transition font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="ds-btn ds-btn--primary mt-2"
                 >
                   <Plus size={16} />
                   {isAddingNote ? t('clients.working') : t('clients.add_note')}
@@ -1369,26 +1369,26 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
               {notes.length > 0 ? (
                 <div className="space-y-3 max-h-80 overflow-y-auto">
                   {notes.map((note) => (
-                    <div key={note.id} className="bg-white/5 p-4 rounded-lg border border-white/10">
+                    <div key={note.id} className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border)]">
                       {editingNoteId === note.id ? (
                         <div>
                           <textarea
                             value={editingNoteText}
                             onChange={(e) => setEditingNoteText(e.target.value)}
                             rows={3}
-                            className="w-full px-3 py-2 bg-white/10 border border-pink-500/30 rounded-lg text-white placeholder-gray-400 resize-none focus:outline-none focus:border-pink-500/50 transition"
+                            className="w-full px-3 py-2 bg-[var(--ds-surface-raised)] border border-pink-500/30 rounded-[var(--ds-radius-sm)] text-white placeholder-gray-400 resize-none focus:outline-none focus:border-pink-500/50 transition"
                           />
                           <div className="flex gap-2 mt-2">
                             <button
                               onClick={() => handleSaveEditNote(note.id!)}
-                              className="flex items-center gap-1 px-3 py-1.5 bg-green-600/20 text-green-400 border border-green-500/30 rounded-lg hover:bg-green-600/30 transition text-sm font-medium"
+                              className="flex items-center gap-1 px-3 py-1.5 bg-green-600/20 text-green-400 border border-green-500/30 rounded-[var(--ds-radius-sm)] hover:bg-green-600/30 transition text-sm font-medium"
                             >
                               <Save size={14} />
                               {t('clients.save')}
                             </button>
                             <button
                               onClick={handleCancelEditNote}
-                              className="flex items-center gap-1 px-3 py-1.5 bg-white/10 text-gray-300 border border-white/20 rounded-lg hover:bg-white/20 transition text-sm font-medium"
+                              className="flex items-center gap-1 px-3 py-1.5 bg-[var(--ds-surface-raised)] text-gray-300 border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] hover:bg-white/20 transition text-sm font-medium"
                             >
                               <X size={14} />
                               {t('clients.cancel')}
@@ -1398,7 +1398,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                       ) : (
                         <>
                           <p className="text-white whitespace-pre-wrap">{note.note}</p>
-                          <div className="flex items-center justify-between mt-3 pt-2 border-t border-white/10">
+                          <div className="flex items-center justify-between mt-3 pt-2 border-t border-[var(--ds-border)]">
                             <div className="text-xs text-gray-400 space-y-0.5">
                               <p>
                                 <span className="text-gray-500">{t('clients.on_date')}</span>{' '}
@@ -1414,7 +1414,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                             <div className="flex gap-1">
                               <button
                                 onClick={() => handleStartEditNote(note.id!, note.note)}
-                                className="p-1.5 hover:bg-white/10 rounded transition"
+                                className="p-1.5 hover:bg-white/20 rounded-[var(--ds-radius-sm)] transition"
                                 title={t('clients.edit')}
                               >
                                 <Edit2 size={14} className="text-gray-400" />
@@ -1424,7 +1424,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                                   setDeletingNoteId(note.id!)
                                   setIsDeleteNoteConfirmOpen(true)
                                 }}
-                                className="p-1.5 hover:bg-red-500/10 rounded transition"
+                                className="p-1.5 hover:bg-red-500/10 rounded-[var(--ds-radius-sm)] transition"
                                 title={t('clients.delete')}
                               >
                                 <Trash2 size={14} className="text-red-400" />
