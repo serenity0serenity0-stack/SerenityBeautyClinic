@@ -191,7 +191,7 @@ export const Accounts: React.FC = () => {
 
 
   return (
-    <div className="min-h-screen py-6 space-y-6" dir="rtl">
+    <div className="min-h-screen py-6 space-y-6">
       <h1 className="text-2xl sm:text-3xl font-bold text-white">أكونتات</h1>
 
       {/* Summary Cards */}

@@ -238,7 +238,6 @@ const ClockDialInput: React.FC<{ value: string; onChange: (v: string) => void }>
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.16 }}
-              dir="rtl"
               className="w-full max-w-[540px] bg-[#1e1b24] border border-white/10 rounded-3xl shadow-2xl overflow-hidden"
             >
               {/* Header */}

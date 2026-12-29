@@ -1,4 +1,4 @@
-export const formatCurrency = (amount: number, currency: string = 'EGP', locale: string = 'ar-EG'): string => {
+export const formatCurrency = (amount: number, currency: string = 'EGP', locale: string = 'ar-EG-u-nu-latn'): string => {
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
@@ -7,11 +7,11 @@ export const formatCurrency = (amount: number, currency: string = 'EGP', locale:
   }).format(amount)
 }
 
-export const formatNumber = (num: number, locale: string = 'ar-EG'): string => {
+export const formatNumber = (num: number, locale: string = 'ar-EG-u-nu-latn'): string => {
   return new Intl.NumberFormat(locale).format(num)
 }
 
-export const formatDate = (date: string | Date, locale: string = 'ar-EG'): string => {
+export const formatDate = (date: string | Date, locale: string = 'ar-EG-u-nu-latn'): string => {
   const d = typeof date === 'string' ? new Date(date) : date
   return new Intl.DateTimeFormat(locale, {
     year: 'numeric',
