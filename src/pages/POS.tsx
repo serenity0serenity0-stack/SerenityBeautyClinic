@@ -133,7 +133,15 @@ const CartQtyInput: React.FC<{ value: number; onCommit: (n: number) => void }> =
 }
 
 export const POS: React.FC = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  // Service names come from the DB with an Arabic and an English column.
+  // Show the one that matches the interface language, falling back to the other.
+  const serviceName = (svc: any): string => {
+    const ar = svc?.nameAr || svc?.name
+    const en = svc?.nameEn
+    const picked = i18n.language === 'ar' ? (ar || en) : (en || ar)
+    return picked || t('pos.service_fallback')
+  }
   const { clinicId } = useAuth()
   const queryClient = useQueryClient()
   const { services, loading: servicesLoading } = useServices()
@@ -277,8 +285,8 @@ export const POS: React.FC = () => {
 
   const addToCart = (service: any, variant?: any) => {
     const name = variant
-      ? `${service.nameAr || service.name || t('pos.service_fallback')} - ${variant.name}`
-      : service.nameAr || service.name || t('pos.service_fallback')
+      ? `${serviceName(service)} - ${variant.name}`
+      : serviceName(service)
     const price = variant ? variant.price : service.price
 
     setCart((prev) => {
@@ -429,7 +437,7 @@ export const POS: React.FC = () => {
         items: cart.map((item) => ({
           name:
             item.service_type === 'package' && item.package_quantity
-              ? `${item.name} (باقة ${item.package_quantity}${item.unit_label || ''})`
+              ? `${item.name} (${t('pos.package')} ${item.package_quantity}${item.unit_label || ''})`
               : item.name,
           price: item.unit_price,
           quantity: item.quantity,
@@ -644,7 +652,7 @@ export const POS: React.FC = () => {
                                 <div className="flex items-center gap-2">
                                   {isPackage && <Boxes size={16} className="text-purple-400" />}
                                   <h3 className="text-white font-bold text-sm md:text-base">
-                                    {service.nameAr}
+                                    {serviceName(service)}
                                   </h3>
                                 </div>
 
@@ -903,9 +911,9 @@ export const POS: React.FC = () => {
                 onChange={(e) => setpayment_method(e.target.value)}
                 className="w-full px-3 py-2.5 bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] text-white text-sm"
               >
-                <option value="cash">💵 نقد</option>
-                <option value="card">💳 بطاقة</option>
-                <option value="wallet">📱 محفظة</option>
+                <option value="cash">{t('pos.pay_cash')}</option>
+                <option value="card">{t('pos.pay_card')}</option>
+                <option value="wallet">{t('pos.pay_wallet')}</option>
               </select>
 
               {/* Doctor Selection */}
@@ -917,7 +925,7 @@ export const POS: React.FC = () => {
                 }}
                 className="w-full px-3 py-2.5 bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] text-white text-sm"
               >
-                <option value="">اختر الطبيب (اختياري)</option>
+                <option value="">{t('pos.doctor_optional')}</option>
                 {barbers.filter((b) => b.active).map((barber) => (
                   <option key={barber.id} value={barber.id}>
                     {barber.name}
@@ -940,10 +948,10 @@ export const POS: React.FC = () => {
                       transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
                       className="w-4 h-4 border-2 border-black border-t-transparent rounded-full"
                     />
-                    جاري المعالجة...
+                    {t('pos.processing')}
                   </span>
                 ) : (
-                  '✅ إتمام البيع'
+                  t('pos.checkout')
                 )}
               </motion.button>
 
@@ -986,7 +994,7 @@ export const POS: React.FC = () => {
           setShowClientSearch(false)
           setSearchQuery('')
         }}
-        title="🔍 اختر العميل"
+        title={t('pos.pick_client_title')}
         size="md"
       >
         <div className="space-y-4">
@@ -994,7 +1002,7 @@ export const POS: React.FC = () => {
             <Search size={18} className="absolute right-3 top-3 text-gray-400" />
             <input
               type="text"
-              placeholder="ابحث باسم أو هاتف"
+              placeholder={t('pos.pick_client_placeholder')}
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.currentTarget.value)}
               autoFocus
@@ -1023,21 +1031,21 @@ export const POS: React.FC = () => {
                     <p className="text-white font-semibold">{item.name}</p>
                     <p className="text-xs text-gray-400">📞 {item.phone}</p>
                     <p className="text-xs text-pink-400 mt-1">
-                      {item.total_visits} زيارات • {(item.total_spent || 0).toFixed(2)} ج.م
+                      {t('pos.picker_summary', { visits: item.total_visits, spent: (item.total_spent || 0).toFixed(2) })}
                     </p>
                   </motion.button>
                 ))
               ) : isSearching ? (
                 <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center text-gray-400 py-6">
-                  جاري البحث...
+                  {t('pos.searching')}
                 </motion.p>
               ) : searchQuery ? (
                 <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center text-gray-400 py-6">
-                  لم يتم العثور على عملاء
+                  {t('pos.no_clients_found')}
                 </motion.p>
               ) : (
                 <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center text-gray-400 py-6">
-                  ابدأ البحث...
+                  {t('pos.start_search')}
                 </motion.p>
               )}
             </AnimatePresence>
@@ -1052,14 +1060,14 @@ export const POS: React.FC = () => {
           setShowReceipt(false)
           setCompletedTransaction(null)
         }}
-        title="🧾 الإيصال الضريبي"
+        title={t('pos.receipt_title')}
         size="md"
       >
         {completedTransaction && (
           <div className="space-y-4">
             {/* Paper size selector */}
             <div className="flex items-center justify-center gap-2">
-              <span className="text-sm text-gray-400">حجم الورق:</span>
+              <span className="text-sm text-gray-400">{t('pos.paper_size')}</span>
               <div className="inline-flex rounded-[var(--ds-radius-sm)] border border-white/20 overflow-hidden">
                 {(['80mm', '58mm'] as const).map((w) => (
                   <button
@@ -1108,7 +1116,7 @@ export const POS: React.FC = () => {
                 className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold rounded-[var(--ds-radius-sm)] hover:shadow-lg hover:shadow-blue-500/40 transition"
               >
                 <Printer size={20} />
-                <span>طباعة الإيصال</span>
+                <span>{t('pos.print_receipt')}</span>
               </motion.button>
 
               <motion.button
@@ -1121,15 +1129,15 @@ export const POS: React.FC = () => {
                 className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-gradient-to-r from-pink-500 to-pink-600 text-white font-bold rounded-[var(--ds-radius-sm)] hover:shadow-lg hover:shadow-pink-500/40 transition"
               >
                 <Check size={20} />
-                <span>معاملة جديدة</span>
+                <span>{t('pos.new_sale')}</span>
               </motion.button>
             </div>
 
             {/* Info Text */}
             <div className="bg-blue-50 border border-blue-200 rounded-[var(--ds-radius-sm)] p-3 text-center text-sm text-blue-900">
               <p>
-                تم حفظ الإيصال بنجاح في السجلات
-                {completedTransaction.invoiceNo ? ` - رقم الفاتورة ${String(completedTransaction.invoiceNo)}` : ''}
+                {t('pos.receipt_saved')}
+                {completedTransaction.invoiceNo ? t('pos.receipt_saved_invoice', { n: String(completedTransaction.invoiceNo) }) : ''}
               </p>
             </div>
           </div>
