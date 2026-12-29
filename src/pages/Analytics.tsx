@@ -6,6 +6,7 @@ import { GlassCard } from '../components/ui/GlassCard'
 import { useTransactions } from '../db/hooks/useTransactions'
 import { useExpenses } from '../db/hooks/useExpenses'
 import { useAnalyticsSummary } from '../db/hooks/useAnalyticsSummary'
+import { useCreditInRange } from '../hooks/useCreditInRange'
 import { Skeleton, KpiValueSkeleton } from '../components/skeletons'
 import {
   BusyHeatmap,
@@ -13,6 +14,7 @@ import {
   PaymentSplitChart,
   RevenueExpenseChart,
   StaffRevenueChart,
+  TopClientsChart,
   TopServicesChart,
 } from '../components/analytics/AnalyticsCharts'
 import {
@@ -76,12 +78,13 @@ export const Analytics: React.FC = () => {
     Object.keys(summary.data).length > 0
 
   const model = useMemo(() => {
-    if (fromRpc && summary.data) return modelFromSummary(summary.data, dateFrom, dateTo)
+    if (fromRpc && summary.data) return modelFromSummary(summary.data, dateFrom, dateTo, transactions)
     return buildModel({ transactions, expenses, from: dateFrom, to: dateTo })
   }, [transactions, expenses, summary.data, fromRpc, dateFrom, dateTo])
 
   const loading = fromRpc ? false : txLoading || exLoading
   const isDay = range === 'day'
+  const { credit } = useCreditInRange(dateFrom, dateTo)
 
   const selectPreset = (key: RangeKey) => {
     if (key === 'custom' && range !== 'custom') {
@@ -235,6 +238,7 @@ export const Analytics: React.FC = () => {
           value={formatMoney(model.totals.net, language)}
           valueClass={model.totals.net >= 0 ? 'text-emerald-400' : 'text-red-400'}
         />
+        <KpiCard label={t('analytics.credit')} value={formatMoney(credit, language)} />
         <KpiCard label={t('analytics.total_transactions')} value={formatCount(model.totals.invoices, language)} />
         <KpiCard label={t('analytics.delivered')} value={formatCount(model.totals.delivered, language)} />
         <KpiCard label={t('analytics.unique_clients')} value={formatCount(model.totals.clients, language)} />
@@ -249,6 +253,7 @@ export const Analytics: React.FC = () => {
         <BusyHeatmap model={model} language={language} from={dateFrom} to={dateTo} isDay={isDay} />
         <ExpenseCategoryChart model={model} language={language} from={dateFrom} to={dateTo} isDay={isDay} />
         <StaffRevenueChart model={model} language={language} from={dateFrom} to={dateTo} isDay={isDay} />
+        <TopClientsChart model={model} language={language} from={dateFrom} to={dateTo} isDay={isDay} />
       </div>
     </div>
   )

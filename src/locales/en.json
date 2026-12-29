@@ -125,7 +125,8 @@
     "expenses": "Expenses",
     "last_updated": "Last Updated",
     "no_transactions": "No transactions yet",
-    "unknown_client": "Unknown Client"
+    "unknown_client": "Unknown Client",
+    "today_credit": "On credit today"
   },
   "pos": {
     "title": "Cashier",
@@ -150,11 +151,11 @@
     "service_status": "Service status",
     "done_now": "Done now",
     "later_credit": "Deliver later (credit)",
-    "later_hint": "The invoice is saved as not completed. You can mark it completed from the client page when the service is delivered.",
-    "on_account": "Add to client balance",
+    "later_hint": "The invoice is saved as not completed. You can mark it completed from the client page once the service is delivered.",
+    "on_account": "Add to client balance (on credit)",
     "on_account_hint": "The invoice goes on the client’s balance and the money is collected later.",
     "on_account_need_client": "Choose a client first — with no client there is nobody to owe it.",
-    "on_account_unavailable": "Money owed is not set up in the database yet, so this sale can only be paid now.",
+    "on_account_unavailable": "Client balances are not set up in the database yet, so this sale has to be paid now.",
     "on_account_note": "Charged to client balance",
     "service_fallback": "Service",
     "toast_added": "Service added",
@@ -209,7 +210,10 @@
     "new_sale": "New transaction",
     "receipt_saved": "Receipt saved to records",
     "receipt_saved_invoice": " - Invoice number {{n}}",
-    "package": "Package"
+    "package": "Package",
+    "paid_now": "Paid now",
+    "paid_now_hint": "If the client hands over part of it now, type it here. The rest goes on their balance.",
+    "paid_now_invalid": "The amount paid is more than the total"
   },
   "clients": {
     "title": "Clients",
@@ -348,8 +352,8 @@
     "payment_amount": "Amount",
     "payment_note": "Note (optional)",
     "payment_saved": "Payment recorded",
-    "owed_unavailable": "Not set up yet",
-    "owed_hint": "Run the money-owed SQL and the balance and payment action appear here.",
+    "owed_unavailable": "not set up yet",
+    "owed_hint": "Once the balances update has run on the database, the amount owed and the record-payment button appear here.",
     "due_payment": "Payment",
     "due_charge": "Charge",
     "due_write_off": "Written off",
@@ -515,7 +519,16 @@
       "services_title": "Top services by revenue",
       "busy_title": "Busiest times",
       "expenses_title": "Expenses by category",
-      "staff_title": "Revenue per staff member"
+      "staff_title": "Revenue per staff member",
+      "top_n": "Show",
+      "top_all": "All",
+      "unspecified": "No staff member",
+      "unspecified_hint": "invoices with no doctor attached, left out of the ranking",
+      "clients_title": "Top clients",
+      "unspecified_service": "No service named",
+      "unspecified_client": "No client attached",
+      "custom_hint": "ad-hoc items sold as Custom, left out of the ranking",
+      "unspecified_client_hint": "invoices with no client on record, left out of the ranking"
     },
     "info": {
       "revenue": "Revenue and expenses day by day. Use it to spot weak days and see whether spending tracks income.",
@@ -524,7 +537,8 @@
       "busy": "Invoices by weekday and hour. Use it to plan shifts and the booking slots you offer.",
       "expenses": "Spending split by category. When one line takes half the total, that is the one to review.",
       "staff": "Revenue per staff member for the selected period. Compare workload, not people.",
-      "delivered": "Invoices where the service was actually performed. Money is taken at the sale, so the gap between this and the invoice count is sessions still to be delivered."
+      "delivered": "Invoices where the service was actually performed. Money is taken at the sale, so the gap between this and the invoice count is sessions still to be delivered.",
+      "clients": "Clients ranked by what they paid in the chosen period. Use it to see who keeps coming back, not to rank people."
     },
     "captions": {
       "revenue": "Period total {{revenue}}, expenses {{expenses}}, net {{net}}. Best day is {{day}} at {{amount}}.",
@@ -532,9 +546,11 @@
       "services": "{{service}} leads at {{amount}} ({{times}} times). The services shown make up {{covered}} of service revenue.",
       "busy": "Busiest slot is {{day}} with {{invoices}} invoices. Quietest is {{quiet}}.",
       "expenses": "{{category}} is the biggest line at {{amount}}, which is {{percent}} of {{total}} in expenses.",
-      "staff": "{{name}} leads with {{amount}}. Average per staff member is {{average}}."
+      "staff": "{{name}} leads with {{amount}}. Average per staff member is {{average}}.",
+      "clients": "{{name}} is first with {{amount}} over {{times}} invoices."
     },
-    "delivered": "Services delivered"
+    "delivered": "Services delivered",
+    "credit": "On credit"
   },
   "settings": {
     "title": "Settings",
@@ -814,7 +830,8 @@
     "wallet": "E-wallet",
     "on_account": "On account",
     "am": "am",
-    "pm": "pm"
+    "pm": "pm",
+    "paid_now": "Paid now"
   },
   "errors": {
     "required_field": "This field is required",

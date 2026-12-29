@@ -29,6 +29,8 @@ interface ReceiptProps {
   paperWidth?: string
   tax?: number
   showDeveloperCredits?: boolean
+  /** Cash the client handed over on an on-account sale. */
+  paidNow?: number
 }
 
 const paymentMethodMap: Record<string, string> = {
@@ -80,6 +82,7 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
       paperWidth = '80mm',
       tax = 0,
       showDeveloperCredits = false,
+      paidNow = 0,
     },
     ref
   ) => {
@@ -292,6 +295,13 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
         >
           {t('receipt.total')} {formatMoney(total, i18n.language)}
         </div>
+
+        {paidNow > 0 && (
+          <div style={{ textAlign: 'center', fontSize: '11px', marginBottom: '4px' }}>
+            <span style={{ color: '#555555' }}>{t('receipt.paid_now')} </span>
+            <span style={{ fontWeight: '700' }}>{formatMoney(paidNow, i18n.language)}</span>
+          </div>
+        )}
 
         <div style={divider} />
 

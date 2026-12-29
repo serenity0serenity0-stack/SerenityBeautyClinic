@@ -16,7 +16,7 @@ import {
 } from 'recharts'
 import { ChartCard } from './ChartCard'
 import { useChartTheme } from './useChartTheme'
-import type { AnalyticsModel, HourCell } from '../../utils/analyticsData'
+import type { AnalyticsModel, HourCell, Slice } from '../../utils/analyticsData'
 
 import {
   formatCount,
@@ -214,60 +214,6 @@ export const PaymentSplitChart: React.FC<ChartProps> = ({ model, language }) => 
   )
 }
 
-/** Top services by revenue. */
-export const TopServicesChart: React.FC<ChartProps> = ({ model, language }) => {
-  const { t } = useTranslation()
-  const theme = useChartTheme()
-  const rows = model.services
-  const top = rows[0]
-  const max = rows.reduce((value, row) => Math.max(value, row.amount), 0)
-  const covered = rows.reduce((sum, row) => sum + row.percent, 0)
-
-  return (
-    <ChartCard
-      title={t('analytics.charts.services_title')}
-      info={t('analytics.info.services')}
-      isEmpty={rows.length === 0}
-      emptyLabel={t('analytics.no_data')}
-      caption={
-        top
-          ? t('analytics.captions.services', {
-              service: top.label,
-              amount: formatMoney(top.amount, language),
-              times: formatCount(top.count, language),
-              covered: formatPercent(Math.min(100, covered), language),
-            })
-          : t('analytics.no_data_hint')
-      }
-      highlights={top ? [formatMoney(top.amount, language), formatCount(top.count, language), formatPercent(Math.min(100, covered), language)] : []}
-    >
-      <ul className="space-y-2.5">
-        {rows.map((row, index) => (
-          <li key={row.key}>
-            <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate text-[11px] text-gray-300" title={row.label}>
-                {row.label}
-              </span>
-              <span className="shrink-0 text-[11px] font-semibold text-gray-200">
-                {formatCount(Math.round(row.amount), language)} {t('common.currency')}
-              </span>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded bg-white/5">
-              <div
-                className="h-2 rounded"
-                style={{
-                  width: `${max > 0 ? Math.max(2, (row.amount / max) * 100) : 0}%`,
-                  backgroundColor: index === 0 ? theme.palette[0] : theme.palette[1],
-                }}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </ChartCard>
-  )
-}
-
 const HEATMAP_DAYS = [6, 0, 1, 2, 3, 4, 5] // Saturday first, Egyptian week
 
 /** Which weekday and hour the clinic is busiest. */
@@ -423,19 +369,141 @@ export const ExpenseCategoryChart: React.FC<ChartProps> = ({ model, language }) 
   )
 }
 
+/**
+ * Horizontal ranked bars shared by the three "who/what earns" charts.
+ * Full names on the axis (no truncation), top N with a count control, and any
+ * "no X attached" bucket pulled out of the ranking into its own line so the
+ * named bars keep their own scale.
+ */
+interface RankedBarsProps {
+  rows: Slice[]
+  language: string
+  selectId: string
+  primary: string
+  secondary: string
+  unspecifiedLabel: string
+  unspecifiedHint: string
+  unitLabel: string
+  /** Raw labels that are catch-all buckets, not real people/services/clients. */
+  bucketKeys: string[]
+  onShownChange?: (shown: Slice[], coveredPercent: number) => void
+}
+
+const RankedBars: React.FC<RankedBarsProps> = ({
+  rows,
+  language,
+  selectId,
+  primary,
+  secondary,
+  unspecifiedLabel,
+  unspecifiedHint,
+  unitLabel,
+  bucketKeys,
+  onShownChange,
+}) => {
+  const { t } = useTranslation()
+  const [topN, setTopN] = React.useState<number | 'all'>(10)
+
+  const { named, buckets, total } = useMemo(() => {
+    const keys = new Set(['unspecified', ...bucketKeys])
+    const isBucket = (row: Slice) => !row.label || keys.has(row.label) || keys.has(row.key)
+    const all = rows ?? []
+    return {
+      named: all.filter((row) => !isBucket(row)).sort((a, b) => b.amount - a.amount),
+      buckets: all.filter(isBucket).sort((a, b) => b.amount - a.amount),
+      total: all.reduce((sum, row) => sum + row.amount, 0),
+    }
+  }, [rows, bucketKeys])
+
+  const shown = topN === 'all' ? named : named.slice(0, topN)
+  // Share of the chart's own money, from the amounts themselves: summing the
+  // per-row percentages gave nonsense (a "969.9%" share) once rows were filtered.
+  const shownAmount = shown.reduce((sum, row) => sum + row.amount, 0)
+  const covered = total > 0 ? (shownAmount / total) * 100 : 0
+  const max = shown.reduce((value, row) => Math.max(value, row.amount), 0)
+
+  React.useEffect(() => {
+    onShownChange?.(shown, covered)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topN, named.length, covered])
+
+  return (
+    <>
+      {named.length > 0 && (
+        <div className="flex items-center justify-end gap-2 mb-2 text-xs text-gray-400">
+          <label htmlFor={selectId}>{t('analytics.charts.top_n')}</label>
+          <select
+            id={selectId}
+            value={String(topN)}
+            onChange={(e) => setTopN(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+            className="bg-white/10 text-white px-2 py-1 rounded-lg border border-white/20 text-xs"
+          >
+            {[5, 10, 20].map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+            <option value="all">{t('analytics.charts.top_all')}</option>
+          </select>
+        </div>
+      )}
+
+      {/* Plain HTML bars: names wrap instead of truncating, and nothing depends on
+          SVG text anchoring, which renders Arabic badly inside a right-to-left page. */}
+      <ul className="space-y-2">
+        {shown.map((row, index) => (
+          <li key={`${row.key}-${index}`}>
+            <div className="flex items-baseline justify-between gap-2 mb-1">
+              <span className="text-[12px] leading-snug text-gray-200 break-words">{row.label}</span>
+              <span className="shrink-0 text-[11px] font-semibold text-gray-200 tabular-nums">
+                {formatMoney(row.amount, language)}
+              </span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded bg-white/5">
+              <div
+                className="h-2.5 rounded"
+                style={{
+                  width: `${max > 0 ? Math.max(2, (row.amount / max) * 100) : 0}%`,
+                  backgroundColor: index === 0 ? primary : secondary,
+                }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {shown.length === 0 && (
+        <p className="py-6 text-center text-xs text-gray-500">{t('analytics.no_data_hint')}</p>
+      )}
+
+      {buckets.map((row) => (
+        <div
+          key={`bucket-${row.key}`}
+          className="mt-2 pt-2 border-t border-white/10 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-gray-400"
+        >
+          <span>{row.label === 'unspecified' ? unspecifiedLabel : row.label}</span>
+          <span className="text-white font-semibold tabular-nums">{formatMoney(row.amount, language)}</span>
+          <span className="tabular-nums">{formatPercent(total > 0 ? (row.amount / total) * 100 : 0, language)}</span>
+          <span className="text-gray-500">{unspecifiedHint}</span>
+        </div>
+      ))}
+      <span className="sr-only">{unitLabel}</span>
+    </>
+  )
+}
+
 /** Revenue per staff member. */
 export const StaffRevenueChart: React.FC<ChartProps> = ({ model, language }) => {
   const { t } = useTranslation()
   const theme = useChartTheme()
-  const rows = model.staff
-  const top = rows[0]
-  const average = rows.length ? model.totals.revenue / rows.length : 0
+  const [shown, setShown] = React.useState<Slice[]>([])
+  const named = (model.staff ?? []).filter((row) => row.label && row.label !== 'unspecified')
+  const top = named[0]
+  const average = named.length ? named.reduce((sum, row) => sum + row.amount, 0) / named.length : 0
 
   return (
     <ChartCard
       title={t('analytics.charts.staff_title')}
       info={t('analytics.info.staff')}
-      isEmpty={rows.length === 0}
+      isEmpty={(model.staff ?? []).length === 0}
       emptyLabel={t('analytics.no_data')}
       caption={
         top
@@ -448,39 +516,105 @@ export const StaffRevenueChart: React.FC<ChartProps> = ({ model, language }) => 
       }
       highlights={top ? [formatMoney(top.amount, language), formatMoney(average, language)] : []}
     >
-      <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
-        <BarChart
-          data={rows.map((row) => ({
-            ...row,
-            name: row.label.length > 10 ? `${row.label.slice(0, 9)}…` : row.label,
-          }))}
-          margin={{ top: 4, right: 8, left: -12, bottom: 0 }}
-        >
-          <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} vertical={false} />
-          <XAxis dataKey="name" stroke={theme.axis} tick={{ fontSize: 11, fill: theme.axis }} interval={0} height={28} />
-          <YAxis
-            stroke={theme.axis}
-            tick={{ fontSize: 11, fill: theme.axis }}
-            width={56}
-            tickFormatter={(v: number) => formatCount(Math.round(v), language)}
-          />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: theme.tooltipBg,
-              border: theme.tooltipBorder,
-              borderRadius: 12,
-              color: theme.tooltipText,
-              fontSize: 12,
-            }}
-            formatter={(value: number) => [formatMoney(Number(value), language), t('analytics.total_revenue')]}
-          />
-          <Bar dataKey="amount" radius={[4, 4, 0, 0]} maxBarSize={40}>
-            {rows.map((row, index) => (
-              <Cell key={row.key} fill={index === 0 ? theme.palette[0] : theme.palette[2]} />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+      <RankedBars
+        rows={model.staff}
+        language={language}
+        selectId="staff-top-n"
+        primary={theme.palette[0]}
+        secondary={theme.palette[2]}
+        unspecifiedLabel={t('analytics.charts.unspecified')}
+        unspecifiedHint={t('analytics.charts.unspecified_hint')}
+        unitLabel={t('analytics.total_revenue')}
+        bucketKeys={['']}
+        onShownChange={(rows) => setShown(rows)}
+      />
+      {shown.length === 0 && named.length === 0 && (
+        <p className="text-xs text-gray-500 py-6 text-center">{t('analytics.no_data_hint')}</p>
+      )}
+    </ChartCard>
+  )
+}
+
+/** Top services by revenue: the same ranked bars, readable in Arabic and English. */
+export const TopServicesChart: React.FC<ChartProps> = ({ model, language }) => {
+  const { t } = useTranslation()
+  const theme = useChartTheme()
+  const [covered, setCovered] = React.useState(0)
+  const rows = model.services ?? []
+  // The cashier's Custom bucket ("خدمة" with no typed name) is not a service: it
+  // is excluded from the ranking inside RankedBars, so the caption must skip it too.
+  const SERVICE_BUCKETS = ['', 'unspecified', 'خدمة', 'Custom', 'custom', 'خدمة مخصصة']
+  const top = rows.find((row) => !SERVICE_BUCKETS.includes(row.label))
+
+  return (
+    <ChartCard
+      title={t('analytics.charts.services_title')}
+      info={t('analytics.info.services')}
+      isEmpty={rows.length === 0}
+      emptyLabel={t('analytics.no_data')}
+      caption={
+        top
+          ? t('analytics.captions.services', {
+              service: top.label,
+              amount: formatMoney(top.amount, language),
+              times: formatCount(top.count, language),
+              covered: formatPercent(Math.min(100, covered), language),
+            })
+          : t('analytics.no_data_hint')
+      }
+      highlights={top ? [formatMoney(top.amount, language), formatCount(top.count, language), formatPercent(Math.min(100, covered), language)] : []}
+    >
+      <RankedBars
+        rows={rows}
+        language={language}
+        selectId="services-top-n"
+        primary={theme.palette[0]}
+        secondary={theme.palette[1]}
+        unspecifiedLabel={t('analytics.charts.unspecified_service')}
+        unspecifiedHint={t('analytics.charts.custom_hint')}
+        unitLabel={t('analytics.total_revenue')}
+        bucketKeys={['خدمة', 'Custom', 'custom', 'خدمة مخصصة']}
+        onShownChange={(_, percent) => setCovered(percent)}
+      />
+    </ChartCard>
+  )
+}
+
+/** Top clients by revenue. */
+export const TopClientsChart: React.FC<ChartProps> = ({ model, language }) => {
+  const { t } = useTranslation()
+  const theme = useChartTheme()
+  const rows = model.clients ?? []
+  const top = rows.find((row) => row.label && row.label !== 'unspecified')
+
+  return (
+    <ChartCard
+      title={t('analytics.charts.clients_title')}
+      info={t('analytics.info.clients')}
+      isEmpty={rows.length === 0}
+      emptyLabel={t('analytics.no_data')}
+      caption={
+        top
+          ? t('analytics.captions.clients', {
+              name: top.label,
+              amount: formatMoney(top.amount, language),
+              times: formatCount(top.count, language),
+            })
+          : t('analytics.no_data_hint')
+      }
+      highlights={top ? [formatMoney(top.amount, language), formatCount(top.count, language)] : []}
+    >
+      <RankedBars
+        rows={rows}
+        language={language}
+        selectId="clients-top-n"
+        primary={theme.palette[0]}
+        secondary={theme.palette[3]}
+        unspecifiedLabel={t('analytics.charts.unspecified_client')}
+        unspecifiedHint={t('analytics.charts.unspecified_client_hint')}
+        unitLabel={t('analytics.total_revenue')}
+        bucketKeys={['']}
+      />
     </ChartCard>
   )
 }

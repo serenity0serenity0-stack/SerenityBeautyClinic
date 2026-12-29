@@ -14,13 +14,16 @@ import { appEmitter } from '../utils/eventEmitter'
 import { getEgyptDateString, getEgyptFormattedDateTime } from '../utils/egyptTime'
 import { dayOf, distinctClientCount } from '../utils/counting'
 import { useAuth } from '../hooks/useAuth'
+import { useCreditInRange } from '../hooks/useCreditInRange'
 import { motion } from 'framer-motion'
-import { TrendingUp, TrendingDown, Users, DollarSign, RefreshCw } from 'lucide-react'
+import { TrendingUp, TrendingDown, Users, DollarSign, RefreshCw, Wallet } from 'lucide-react'
 import { Skeleton, KpiValueSkeleton, ListSkeleton } from '../components/skeletons'
 
 export const Dashboard: React.FC = () => {
   const { t, i18n } = useTranslation()
   const { clinicId } = useAuth()
+  const today = getEgyptDateString()
+  const { credit: todayCredit } = useCreditInRange(today, today)
   const queryClient = useQueryClient()
   // Dashboard KPIs only need the current calendar month, not 90 days of data.
   const monthStart = `${getEgyptDateString().slice(0, 7)}-01`
@@ -134,7 +137,9 @@ export const Dashboard: React.FC = () => {
         value={
           <Skeleton loading={loading} skeleton={<KpiValueSkeleton />}>
             {money ? (
-              formatMoney(value, i18n.language)
+              <span className="block text-[15px] sm:text-xl xl:text-2xl font-bold tabular-nums leading-tight break-words">
+                {formatMoney(value, i18n.language)}
+              </span>
             ) : (
               <AnimatedCounter value={value} duration={1} suffix={suffix} />
             )}
@@ -175,11 +180,18 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* KPI Cards - Grid Responsive */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
         <KPICard
           title={t('dashboard.today_revenue')}
           value={todayRevenue}
           icon={DollarSign}
+          money
+          loading={transLoading}
+        />
+        <KPICard
+          title={t('dashboard.today_credit')}
+          value={todayCredit}
+          icon={Wallet}
           money
           loading={transLoading}
         />

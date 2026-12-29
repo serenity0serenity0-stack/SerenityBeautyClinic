@@ -56,6 +56,7 @@ export interface AnalyticsModel {
   services: Slice[]
   expensesByCategory: Slice[]
   staff: Slice[]
+  clients: Slice[]
   hours: HourCell[]
   /** True when the row fetch hit the provider row cap, so totals are a floor. */
   truncated: boolean
@@ -254,6 +255,7 @@ export const buildModel = ({ transactions, expenses, from, to }: BuildModelInput
     services,
     expensesByCategory,
     staff,
+    clients: clientSlices(money, revenue),
     hours: [...hourMap.values()],
     truncated: rangeTransactions.length >= ROW_CAP,
   }
@@ -289,11 +291,23 @@ const sliceFrom = (row: SummarySliceRow, label: string): Slice => ({
   percent: 0,
 })
 
+
+/** Revenue per client, from the loaded transactions (the summary RPC has no client list). */
+export const clientSlices = (transactions: any[], revenue: number): Slice[] => {
+  const grouped = groupSlices(
+    transactions ?? [],
+    (tx) => tx.client_name || tx.client_id || 'unspecified',
+    (tx) => toNumber(tx.total),
+  )
+  return withPercent(sortByAmount([...grouped.values()]), revenue)
+}
+
 /** Maps the `analytics_summary` RPC payload onto the same model. */
 export const modelFromSummary = (
   summary: AnalyticsSummaryResponse,
   from: string,
   to: string,
+  transactions: any[] = [],
 ): AnalyticsModel => {
   const revenue = toNumber(summary.totals?.revenue)
   const expenseTotal = toNumber(summary.expenses?.total)
@@ -350,6 +364,7 @@ export const modelFromSummary = (
       sortByAmount((summary.staff ?? []).map((row) => sliceFrom(row, row.name ?? 'unspecified'))),
       revenue,
     ),
+    clients: clientSlices(transactions, revenue),
     hours,
     truncated: false,
   }
@@ -362,6 +377,7 @@ export const emptyModel = (from: string, to: string): AnalyticsModel => ({
   services: [],
   expensesByCategory: [],
   staff: [],
+  clients: [],
   hours: [],
   truncated: false,
 })

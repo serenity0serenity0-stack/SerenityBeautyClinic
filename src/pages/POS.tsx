@@ -157,10 +157,13 @@ export const POS: React.FC = () => {
   const [markDoneNow, setMarkDoneNow] = useState(true)
   const allVariants = variantsByServiceId as { [key: string]: any[] }
   const [payment_method, setpayment_method] = useState('cash')
+  // Cash handed over on an on-account sale, before the rest goes on the balance.
+  const [paidNow, setPaidNow] = useState('')
+  const [lastPaidNow, setLastPaidNow] = useState(0)
   const [showClientSearch, setShowClientSearch] = useState(false)
   const [isCheckingOut, setIsCheckingOut] = useState(false)
   const checkoutLockRef = useRef(false)
-  const { supported: duesSupported, fetchDues, recordCharge } = useClientDues()
+  const { supported: duesSupported, fetchDues, recordCharge, recordPayment } = useClientDues()
 
   // The on-account action needs the money-owed table; probe it for the client
   // that is selected so the button can say why it is unavailable.
@@ -340,7 +343,7 @@ export const POS: React.FC = () => {
   const subtotal = cart.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)
   const total = subtotal
 
-  const runSale = async (method: 'cash' | 'card' | 'wallet' | 'on_account') => {
+  const runSale = async (method: 'cash' | 'card' | 'wallet' | 'on_account', amountPaidNow = 0) => {
     if (checkoutLockRef.current) return
     checkoutLockRef.current = true
     setIsCheckingOut(true)
@@ -403,6 +406,18 @@ export const POS: React.FC = () => {
             note: t('pos.on_account_note'),
             transactionId,
           })
+          // Part of it handed over now: a payment row against the same balance,
+          // so today's collected goes up by what he actually paid.
+          if (amountPaidNow > 0) {
+            await recordPayment({
+              clientId: selectedClient.id,
+              amount: amountPaidNow,
+              note: t('pos.paid_now'),
+            })
+            setLastPaidNow(amountPaidNow)
+          } else {
+            setLastPaidNow(0)
+          }
         } catch (chargeErr: any) {
           toast.error(
             chargeErr?.message === 'dues_not_available'
@@ -470,7 +485,15 @@ export const POS: React.FC = () => {
   }
 
   const handleCompleteSale = () => runSale(payment_method as 'cash' | 'card' | 'wallet')
-  const handleOnAccountSale = () => runSale('on_account')
+  const handleOnAccountSale = () => {
+    const paid = Math.round((parseFloat(paidNow) || 0) * 100) / 100
+    if (paid < 0 || paid > total) {
+      toast.error(t('pos.paid_now_invalid'))
+      return
+    }
+    setLastPaidNow(0)
+    runSale('on_account', paid)
+  }
 
   const handlePrint = () => {
     if (printInProgress.current) return
@@ -955,6 +978,21 @@ export const POS: React.FC = () => {
                 )}
               </motion.button>
 
+              {/* On account with part of it paid now */}
+              {duesSupported !== false && (
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-gray-300">{t('pos.paid_now')}</label>
+                  <input
+                    value={paidNow}
+                    onChange={(e) => setPaidNow(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="0"
+                    className="w-full px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] text-white text-sm placeholder:text-gray-500"
+                  />
+                  <p className="text-[11px] text-gray-500 leading-relaxed">{t('pos.paid_now_hint')}</p>
+                </div>
+              )}
+
               {/* On account: same sale, no money now */}
               <motion.button
                 onClick={handleOnAccountSale}
@@ -1089,6 +1127,7 @@ export const POS: React.FC = () => {
             {/* Receipt Preview */}
             <div className="bg-white text-black p-6 rounded-[var(--ds-radius-sm)] shadow-xl overflow-auto max-h-96" style={{ fontFamily: "'Cairo', Arial, sans-serif", direction: 'rtl' }}>
               <ReceiptTemplate
+                paidNow={lastPaidNow}
                 ref={receiptRef}
                 transactionId={completedTransaction.transactionId}
                 invoiceNo={completedTransaction.invoiceNo}
