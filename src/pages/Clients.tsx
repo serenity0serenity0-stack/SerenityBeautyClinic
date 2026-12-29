@@ -436,16 +436,16 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
 
   return (
     <div className="space-y-6">
-      <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold text-white">{t('clients.title')}</h1>
-        <span className="text-gray-400 text-sm">
+      <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">{t('clients.title')}</h1>
+        <span className="text-gray-400 text-sm order-3 sm:order-none w-full sm:w-auto">
           {t('clients.summary', { total: totalCount, shown: filteredClients.length })}
         </span>
         <motion.button
           onClick={() => setIsModalOpen(true)}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/20 rounded-lg"
+          className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/20 rounded-lg whitespace-nowrap"
         >
           <Plus size={20} />
           {t('clients.add_client')}
