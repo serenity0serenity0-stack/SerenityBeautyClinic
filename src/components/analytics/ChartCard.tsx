@@ -2,12 +2,32 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Info } from 'lucide-react'
 import { GlassCard } from '../ui/GlassCard'
 
+const escapeRe = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Bolds the figures inside a caption without fragmenting the translated text. */
+const emphasise = (text: string, values: string[]): React.ReactNode => {
+  const list = values.filter((value) => value && value.trim() !== '').sort((a, b) => b.length - a.length)
+  if (list.length === 0) return text
+  const pattern = new RegExp(`(${list.map(escapeRe).join('|')})`, 'g')
+  return text.split(pattern).map((part, index) =>
+    list.includes(part) ? (
+      <b key={index} className="font-semibold text-gray-200 tabular-nums">
+        {part}
+      </b>
+    ) : (
+      part
+    ),
+  )
+}
+
 interface ChartCardProps {
   title: string
   /** One or two plain-language sentences: what this shows and what to do with it. */
   info: string
   /** Reads the current data, so it changes when the numbers change. */
   caption: React.ReactNode
+  /** Values to pick out of the caption, so the key figure is not buried. */
+  highlights?: string[]
   isEmpty?: boolean
   emptyLabel: string
   children: React.ReactNode
@@ -22,6 +42,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   title,
   info,
   caption,
+  highlights = [],
   isEmpty = false,
   emptyLabel,
   children,
@@ -76,7 +97,11 @@ export const ChartCard: React.FC<ChartCardProps> = ({
         children
       )}
 
-      <p className="mt-3 text-xs leading-relaxed text-gray-400">{caption}</p>
+      <div className="mt-4 border-t border-white/5 pt-2.5">
+        <p className="max-w-[54ch] text-[11px] leading-relaxed text-gray-400 sm:text-xs sm:leading-5">
+          {typeof caption === 'string' ? emphasise(caption, highlights) : caption}
+        </p>
+      </div>
     </GlassCard>
   )
 }

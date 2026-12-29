@@ -85,6 +85,11 @@ export const RevenueExpenseChart: React.FC<ChartProps> = ({ model, language, fro
             })
           : t('analytics.no_data_hint')
       }
+      highlights={
+        hasData
+          ? [formatMoney(model.totals.revenue, language), formatMoney(model.totals.expenses, language), formatMoney(model.totals.net, language), formatMoney(best.revenue, language)]
+          : []
+      }
       className="xl:col-span-2"
     >
       <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
@@ -153,6 +158,7 @@ export const PaymentSplitChart: React.FC<ChartProps> = ({ model, language }) => 
             })
           : t('analytics.no_data_hint')
       }
+      highlights={top ? [formatPercent(top.percent, language), formatMoney(model.totals.revenue, language), formatCount(model.totals.invoices, language)] : []}
     >
       <div className="flex items-center gap-2">
         <div className="w-1/2 min-w-0">
@@ -229,6 +235,7 @@ export const TopServicesChart: React.FC<ChartProps> = ({ model, language }) => {
             })
           : t('analytics.no_data_hint')
       }
+      highlights={top ? [formatMoney(top.amount, language), formatCount(top.count, language), formatPercent(Math.min(100, covered), language)] : []}
     >
       <ul className="space-y-2.5">
         {rows.map((row, index) => (
@@ -309,6 +316,7 @@ export const BusyHeatmap: React.FC<ChartProps> = ({ model, language }) => {
             })
           : t('analytics.no_data_hint')
       }
+      highlights={peak ? [formatCount(peak.invoices, language)] : []}
     >
       <div className="overflow-x-auto">
         <div className="min-w-[520px]">
@@ -375,6 +383,7 @@ export const ExpenseCategoryChart: React.FC<ChartProps> = ({ model, language }) 
             })
           : t('analytics.no_data_hint')
       }
+      highlights={top ? [formatMoney(top.amount, language), formatPercent(top.percent, language), formatMoney(model.totals.expenses, language)] : []}
     >
       <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
         <BarChart
@@ -433,6 +442,7 @@ export const StaffRevenueChart: React.FC<ChartProps> = ({ model, language }) => 
             })
           : t('analytics.no_data_hint')
       }
+      highlights={top ? [formatMoney(top.amount, language), formatMoney(average, language)] : []}
     >
       <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
         <BarChart
