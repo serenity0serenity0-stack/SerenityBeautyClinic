@@ -1,0 +1,193 @@
+/* ==========================================================================
+   Serenity design system
+   One place for radius, spacing, surfaces, text and elevation. Pages should
+   compose these tokens and the ds-* classes instead of inventing their own
+   rounded-*, p-*, bg-white/N and opacity values.
+   ========================================================================== */
+
+:root {
+  /* radius: four steps, nothing in between */
+  --ds-radius-sm: 10px;
+  --ds-radius-md: 14px;
+  --ds-radius-lg: 18px;
+  --ds-radius-pill: 999px;
+
+  /* spacing: 4px base */
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 20px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+
+  /* type */
+  --ds-text: #E7E5EA;
+  --ds-text-muted: #A9A4B4;
+  --ds-text-faint: #7C7688;
+  --ds-text-strong: #FFFFFF;
+
+  /* surfaces */
+  --ds-surface: rgba(255, 255, 255, 0.045);
+  --ds-surface-raised: rgba(255, 255, 255, 0.075);
+  --ds-surface-sunken: rgba(0, 0, 0, 0.18);
+  --ds-border: rgba(255, 255, 255, 0.09);
+  --ds-border-strong: rgba(255, 255, 255, 0.16);
+
+  /* accent */
+  --ds-accent: #CDB4DB;
+  --ds-accent-strong: #8A5FB0;
+  --ds-accent-soft: rgba(205, 180, 219, 0.16);
+
+  /* elevation: two levels only */
+  --ds-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --ds-shadow-2: 0 12px 28px rgba(0, 0, 0, 0.28);
+}
+
+html.light {
+  --ds-text: #1F2430;
+  --ds-text-muted: #5B6070;
+  --ds-text-faint: #8A8FA0;
+  --ds-text-strong: #0B0D12;
+  --ds-surface: #FFFFFF;
+  --ds-surface-raised: #F7F6FA;
+  --ds-surface-sunken: #F1EFF6;
+  --ds-border: rgba(17, 24, 39, 0.09);
+  --ds-border-strong: rgba(17, 24, 39, 0.16);
+  --ds-accent-soft: rgba(138, 95, 176, 0.12);
+  --ds-shadow-1: 0 1px 2px rgba(17, 24, 39, 0.06);
+  --ds-shadow-2: 0 12px 28px rgba(17, 24, 39, 0.10);
+}
+
+/* card -------------------------------------------------------------------- */
+.ds-card {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  padding: var(--ds-space-5);
+  box-shadow: var(--ds-shadow-1);
+}
+
+.ds-card--flat {
+  box-shadow: none;
+}
+
+.ds-card--interactive {
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.ds-card--interactive:hover {
+  border-color: var(--ds-border-strong);
+  box-shadow: var(--ds-shadow-2);
+}
+
+/* section heading --------------------------------------------------------- */
+.ds-section-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ds-text-strong);
+  letter-spacing: -0.01em;
+}
+
+.ds-page-title {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--ds-text-strong);
+  letter-spacing: -0.02em;
+}
+
+.ds-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ds-text-muted);
+}
+
+.ds-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--ds-text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+/* buttons ----------------------------------------------------------------- */
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-2);
+  border-radius: var(--ds-radius-md);
+  padding: 10px 16px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  border: 1px solid transparent;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  cursor: pointer;
+}
+
+.ds-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ds-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ds-btn--primary {
+  background: var(--ds-accent-strong);
+  color: #FFFFFF;
+}
+
+.ds-btn--primary:hover:not(:disabled) {
+  background: #7A50A0;
+}
+
+.ds-btn--secondary {
+  background: var(--ds-surface-raised);
+  color: var(--ds-text);
+  border-color: var(--ds-border);
+}
+
+.ds-btn--secondary:hover:not(:disabled) {
+  border-color: var(--ds-border-strong);
+}
+
+.ds-btn--ghost {
+  background: transparent;
+  color: var(--ds-text-muted);
+  border-color: var(--ds-border);
+}
+
+.ds-btn--ghost:hover:not(:disabled) {
+  color: var(--ds-text);
+  border-color: var(--ds-border-strong);
+}
+
+/* chips ------------------------------------------------------------------- */
+.ds-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  padding: 3px 10px;
+  border-radius: var(--ds-radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--ds-surface-raised);
+  color: var(--ds-text-muted);
+  border: 1px solid var(--ds-border);
+}
+
+/* rows -------------------------------------------------------------------- */
+.ds-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-raised);
+  border: 1px solid var(--ds-border);
+}

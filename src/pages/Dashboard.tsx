@@ -2,7 +2,9 @@ import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../utils/formatCurrency'
 import { useQueryClient } from '@tanstack/react-query'
-import { GlassCard } from '../components/ui/GlassCard'
+import { Card } from '../components/ui/ds/Card'
+import { StatCard } from '../components/ui/ds/StatCard'
+import { Button } from '../components/ui/ds/Button'
 import { AnimatedCounter } from '../components/ui/AnimatedCounter'
 import { Badge } from '../components/ui/Badge'
 import { EgyptClock } from '../components/ui/EgyptClock'
@@ -124,32 +126,21 @@ export const Dashboard: React.FC = () => {
 
   const loading = transLoading || isRefreshing
 
-  console.log('Dashboard render: transLoading=', transLoading, 'isRefreshing=', isRefreshing, 'loading=', loading)
-
   const KPICard = ({ title, value, icon: Icon, suffix = '', loading = false, money = false }: any) => (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={{ y: -5 }}
-      className="h-full"
-    >
-      <GlassCard>
-        <div className="flex flex-col justify-between h-full">
-          <p className="text-sm text-gray-400 mb-3">{title}</p>
-          <div className="flex items-end justify-between gap-2 min-w-0">
-            <div>
-              <div className="text-lg md:text-3xl font-bold text-gold-400 whitespace-nowrap">
-                <Skeleton loading={loading} skeleton={<KpiValueSkeleton />}>
-                  {money ? formatMoney(value, i18n.language) : <AnimatedCounter value={value} duration={1} suffix={suffix} />}
-                </Skeleton>
-              </div>
-            </div>
-            <div className="hidden sm:block p-2 md:p-3 bg-gold-400/10 rounded-lg shrink-0">
-              <Icon className="text-gold-400" size={20} />
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="h-full">
+      <StatCard
+        label={title}
+        icon={Icon}
+        value={
+          <Skeleton loading={loading} skeleton={<KpiValueSkeleton />}>
+            {money ? (
+              formatMoney(value, i18n.language)
+            ) : (
+              <AnimatedCounter value={value} duration={1} suffix={suffix} />
+            )}
+          </Skeleton>
+        }
+      />
     </motion.div>
   )
 
@@ -161,23 +152,22 @@ export const Dashboard: React.FC = () => {
         animate={{ opacity: 1, x: 0 }}
         className="flex items-center justify-between gap-2"
       >
-        <h1 className="text-2xl md:text-3xl font-bold text-white">{t('dashboard.title')}</h1>
-        <motion.button
+        <h1 className="ds-page-title">{t('dashboard.title')}</h1>
+        <Button
+          variant="ghost"
           onClick={handleManualRefresh}
           disabled={loading}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className="flex items-center gap-1 md:gap-2 px-3 md:px-4 py-2 bg-gold-400/20 text-gold-400 border border-gold-400/20 rounded-lg hover:bg-gold-400/30 disabled:opacity-50 transition text-xs md:text-sm"
           aria-label={t('common.refresh')}
+          className="text-xs md:text-sm"
         >
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
           <span className="hidden sm:inline">{t('common.refresh')}</span>
-        </motion.button>
+        </Button>
       </motion.div>
 
       {/* Info with Egypt Clock */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-        <div className="text-xs text-gray-400">
+        <div className="text-xs text-[var(--ds-text-muted)]">
           <span>{t('dashboard.transactions')}: {transactions?.length || 0} | {t('dashboard.expenses')}: {expenses?.length || 0}</span>
           {lastUpdated && <span className="ms-2">{t('dashboard.last_updated')}: {lastUpdated}</span>}
         </div>
@@ -185,7 +175,7 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* KPI Cards - Grid Responsive */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
         <KPICard
           title={t('dashboard.today_revenue')}
           value={todayRevenue}
@@ -227,8 +217,8 @@ export const Dashboard: React.FC = () => {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
       >
-        <GlassCard>
-          <h2 className="text-lg md:text-xl font-bold text-white mb-4">{t('dashboard.last_transactions')}</h2>
+        <Card>
+          <h2 className="ds-section-title mb-4">{t('dashboard.last_transactions')}</h2>
           <Skeleton loading={transLoading} skeleton={<ListSkeleton rows={5} />}>
             <div className="space-y-2 md:space-y-3">
             {recentTransactions && recentTransactions.length > 0 ? (
@@ -238,25 +228,25 @@ export const Dashboard: React.FC = () => {
                   initial={{ opacity: 0, x: 10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: idx * 0.05 }}
-                  className="flex items-center justify-between p-2 md:p-3 bg-white/5 rounded-lg hover:bg-white/10 transition"
+                  className="ds-row"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="text-white font-semibold text-sm md:text-base truncate">
+                    <p className="font-semibold text-sm md:text-base truncate text-[var(--ds-text-strong)]">
                       {tx.client_name || t('dashboard.unknown_client')}
                     </p>
-                    <p className="text-xs md:text-xs text-gray-400">
+                    <p className="text-xs text-[var(--ds-text-muted)]">
                       {tx.created_at ? getEgyptFormattedDateTime(new Date(tx.created_at), i18n.language === 'ar' ? 'ar' : 'en') : ''}
                     </p>
                   </div>
-                  <Badge label={`${(tx.total || 0).toFixed(2)} ج.م`} variant="gold" />
+                  <Badge label={formatMoney(tx.total || 0, i18n.language)} variant="gold" />
                 </motion.div>
               ))
             ) : (
-              <p className="text-center text-gray-400 py-6">{t('dashboard.no_transactions')}</p>
+              <p className="text-center text-[var(--ds-text-muted)] py-6">{t('dashboard.no_transactions')}</p>
             )}
             </div>
           </Skeleton>
-        </GlassCard>
+        </Card>
       </motion.div>
     </div>
   )
