@@ -143,10 +143,18 @@
     "cat_packages": "الاشتراكات والباقات",
     "cat_pulses": "نبضات (Pulses)",
     "cat_sessions": "الجلسات",
-    "items_one": "{{count}} صنف",
-    "items_other": "{{count}} صنف",
-    "options_available_one": "{{count}} خيار",
-    "options_available_other": "{{count}} خيار"
+    "items_one": "صنف",
+    "items_other": "صنف",
+    "options_available_one": "خيار",
+    "options_available_other": "خيار",
+    "items_zero": "صنف",
+    "items_two": "صنفين",
+    "items_few": "أصناف",
+    "items_many": "صنف",
+    "options_available_zero": "خيار",
+    "options_available_two": "خيارين",
+    "options_available_few": "خيارات",
+    "options_available_many": "خيار"
   },
   "clients": {
     "title": "العملاء",
@@ -491,7 +499,11 @@
     "delete_confirm": "هل متأكد من حذف حجز {{name}}؟ سيتم إلغاؤه نهائياً ولا يمكن التراجع عن هذا الإجراء.",
     "hours_summary": "الساعات من {{from}} إلى {{to}} ({{count}} ساعة عمل)",
     "minute_one": "دقيقة",
-    "minute_other": "دقيقة"
+    "minute_other": "دقيقة",
+    "minute_zero": "دقيقة",
+    "minute_two": "دقيقتين",
+    "minute_few": "دقائق",
+    "minute_many": "دقيقة"
   },
   "portal": {
     "nav": {

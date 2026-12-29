@@ -153,10 +153,18 @@
     "cat_packages": "Packages",
     "cat_pulses": "Pulses",
     "cat_sessions": "Sessions",
-    "items_one": "{{count}} item",
-    "items_other": "{{count}} items",
-    "options_available_one": "{{count}} option",
-    "options_available_other": "{{count}} options"
+    "items_one": "item",
+    "items_other": "items",
+    "options_available_one": "option",
+    "options_available_other": "options",
+    "items_zero": "items",
+    "items_two": "items",
+    "items_few": "items",
+    "items_many": "items",
+    "options_available_zero": "options",
+    "options_available_two": "options",
+    "options_available_few": "options",
+    "options_available_many": "options"
   },
   "clients": {
     "title": "Clients",
@@ -501,7 +509,11 @@
     "delete_confirm": "Delete the booking for {{name}}? It will be cancelled permanently and cannot be undone.",
     "hours_summary": "Hours are {{from}} to {{to}} ({{count}} working hours)",
     "minute_one": "minute",
-    "minute_other": "minutes"
+    "minute_other": "minutes",
+    "minute_zero": "minutes",
+    "minute_two": "minutes",
+    "minute_few": "minutes",
+    "minute_many": "minutes"
   },
   "portal": {
     "nav": {

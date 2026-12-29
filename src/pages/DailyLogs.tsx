@@ -282,7 +282,7 @@ export const DailyLogs: React.FC = () => {
       {/* Title */}
       <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
         <h1 className="text-3xl font-bold text-white">{t('dailylogs.title')}</h1>
-        <p className="text-gray-400 text-sm mt-1">{getEgyptFormattedDate(new Date(selectedDate + 'T12:00:00'))}</p>
+        <p className="text-gray-400 text-sm mt-1">{getEgyptFormattedDate(new Date(selectedDate + 'T12:00:00'), i18n.language === 'ar' ? 'ar' : 'en')}</p>
       </motion.div>
 
       {/* KPI Summary */}

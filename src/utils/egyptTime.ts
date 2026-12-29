@@ -47,7 +47,7 @@ export const getEgyptISODate = (date: Date = new Date()): string => {
  * Returns human-readable format: "Jan 15, 2026 14:30"
  */
 export const getEgyptFormattedDateTime = (date: Date = new Date(), locale: 'ar' | 'en' = 'en'): string => {
-  const formatter = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-EG', {
+  const formatter = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -65,7 +65,7 @@ export const getEgyptFormattedDateTime = (date: Date = new Date(), locale: 'ar' 
  * Returns: "January 15, 2026"
  */
 export const getEgyptFormattedDate = (date: Date = new Date(), locale: 'ar' | 'en' = 'en'): string => {
-  const formatter = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-EG', {
+  const formatter = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -80,7 +80,7 @@ export const getEgyptFormattedDate = (date: Date = new Date(), locale: 'ar' | 'e
  * Returns: "January 2026"
  */
 export const getEgyptMonthYear = (date: Date = new Date(), locale: 'ar' | 'en' = 'en'): string => {
-  const formatter = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-EG', {
+  const formatter = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG', {
     year: 'numeric',
     month: 'long',
     timeZone: EGYPT_TIMEZONE,
