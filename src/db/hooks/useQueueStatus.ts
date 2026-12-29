@@ -76,11 +76,19 @@ export const useQueueStatus = (externalBookings?: Booking[]) => {
       }
     }
 
-    // Separate current booking and future bookings
+    // Separate current booking and future bookings.
+    // A booking whose time window covers "now" is in service even if nobody
+    // marked it ongoing/checked_in; dropping it made "0 ahead" appear while a
+    // client was still in the chair, with the expected time equal to right now.
     const currentBooking =
       todayBookings.find(
         (b) => b.status === 'ongoing' || b.status === 'checked_in'
-      ) || null
+      ) ||
+      todayBookings.find((b) => {
+        const start = bookingMinutesOf(b.booking_time)
+        return start <= nowMinutes && start + (b.duration || 30) > nowMinutes
+      }) ||
+      null
     let futureBookings: Booking[] = []
     let totalWaitMinutes = 0
     let remainingTimeForCurrent = 0
@@ -93,7 +101,7 @@ export const useQueueStatus = (externalBookings?: Booking[]) => {
     }
 
     futureBookings = todayBookings.filter((booking: Booking) => {
-      if (booking.status === 'ongoing' || booking.status === 'checked_in') return false
+      if (currentBooking && booking.id === currentBooking.id) return false
       return bookingMinutesOf(booking.booking_time) > nowMinutes
     })
 
