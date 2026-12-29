@@ -9,6 +9,7 @@ import { useTransactions } from '../db/hooks/useTransactions'
 import { useExpenses } from '../db/hooks/useExpenses'
 import { appEmitter } from '../utils/eventEmitter'
 import { getEgyptDateString, getEgyptFormattedDateTime } from '../utils/egyptTime'
+import { dayOf, distinctClientCount, isCountableTransaction } from '../utils/counting'
 import { useAuth } from '../hooks/useAuth'
 import { motion } from 'framer-motion'
 import { TrendingUp, TrendingDown, Users, DollarSign, RefreshCw } from 'lucide-react'
@@ -73,19 +74,21 @@ export const Dashboard: React.FC = () => {
       return String(t.date).slice(0, 10) === today
     })
 
-    const revenue = todayTx.reduce((sum, t) => sum + (Number(t.total) || 0), 0)
-    const todayClientIds = new Set(todayTx.map((t) => t.client_id).filter(Boolean))
+    // Only completed invoices count toward revenue or toward a client.
+    const paidToday = todayTx.filter(isCountableTransaction)
+    const revenue = paidToday.reduce((sum, t) => sum + (Number(t.total) || 0), 0)
+    const todayClients = distinctClientCount(paidToday)
     const monthTx = transactions.filter((t) => {
       if (!t || !t.date) return false
       return String(t.date).slice(0, 10).startsWith(currentMonth)
     })
-    const monthlyClientIds = new Set(monthTx.map((t) => t.client_id).filter(Boolean))
+    const monthlyClients = distinctClientCount(monthTx.filter(isCountableTransaction))
 
     setTodayRevenue(revenue)
-    setTodayClients(todayClientIds.size)
-    setMonthlyClients(monthlyClientIds.size)
+    setTodayClients(todayClients)
+    setMonthlyClients(monthlyClients)
     
-    console.log('Stats updated: Revenue:', revenue, 'Today Clients:', todayClientIds.size, 'Loading:', transLoading)
+    console.log('Stats updated: Revenue:', revenue, 'Today Clients:', todayClients, 'Loading:', transLoading)
   }, [transactions, transLoading])
 
   // Calculate expenses whenever they change
@@ -96,7 +99,7 @@ export const Dashboard: React.FC = () => {
     }
 
     const today = getEgyptDateString()
-    const todayExp = expenses.filter((e) => e && e.date === today)
+    const todayExp = expenses.filter((e) => e && dayOf(e.date) === today)
     const expAmount = todayExp.reduce((sum, e) => sum + (e.amount || 0), 0)
     setTodayExpenses(expAmount)
 

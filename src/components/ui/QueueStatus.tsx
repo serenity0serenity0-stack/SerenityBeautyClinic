@@ -72,28 +72,28 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
       }
     }
 
-    // Calculate wait time based on bookings ahead
+    // Wait time from the bookings still in front of this client.
+    // A booking that has started but not finished is in service, whether or not
+    // someone remembered to mark it 'ongoing' — it used to be dropped entirely,
+    // which is how "0 ahead" appeared while a client was still in the chair.
     let totalWaitMinutes = 0
     let peopleAhead = 0
+    let inService = false
+    const nowMs = currentTime.getTime()
 
     todayBookings.forEach((booking) => {
-      const bookingStartTime = new Date(booking.booking_time)
+      const startMs = new Date(booking.booking_time).getTime()
       const duration = booking.duration || 30 // default 30 minutes if not specified
+      const endMs = startMs + duration * 60000
 
-      // Only count bookings that haven't finished yet
-      if (bookingStartTime.getTime() > currentTime.getTime()) {
+      if (startMs > nowMs) {
         peopleAhead++
         totalWaitMinutes += duration
-      } else if (
-        booking.status === 'ongoing' &&
-        bookingStartTime.getTime() + duration * 60000 > currentTime.getTime()
-      ) {
-        // Current booking is still ongoing, add remaining time
-        const remainingTime = Math.ceil(
-          (bookingStartTime.getTime() + duration * 60000 - currentTime.getTime()) /
-            60000
-        )
-        totalWaitMinutes += remainingTime
+        return
+      }
+      if (endMs > nowMs) {
+        inService = true
+        totalWaitMinutes += Math.ceil((endMs - nowMs) / 60000)
       }
     })
 
@@ -116,7 +116,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
         minute: '2-digit',
         hour12: true,
       }),
-      isWaiting: peopleAhead > 0,
+      isWaiting: peopleAhead > 0 || inService,
     }
   }, [todayBookings, currentTime])
 

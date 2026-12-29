@@ -7,6 +7,7 @@ import { Badge } from '../components/ui/Badge'
 import { useBarbers } from '../db/hooks/useBarbers'
 import { useTransactions } from '../db/hooks/useTransactions'
 import { useAuth } from '../hooks/useAuth'
+import { distinctClientCount, isCountableTransaction } from '../utils/counting'
 import { motion } from 'framer-motion'
 import { Trash2, Edit2, Plus, DollarSign, Users, TrendingUp, UserX, Calendar, Clock, User } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -67,11 +68,11 @@ export const Staff: React.FC = () => {
 
     barbers.forEach(barber => {
       const barberTransactions = transactions.filter(
-        t => t.barber_id === barber.id && String(t.date).startsWith(selectedMonth)
+        t => t.barber_id === barber.id && String(t.date).startsWith(selectedMonth) && isCountableTransaction(t)
       )
 
-      // All unique clients in the selected month
-      const allUniqueClients = new Set(barberTransactions.map(t => t.client_id))
+      // All unique clients in the selected month (a walk-in is not a client)
+      const uniqueClients = distinctClientCount(barberTransactions)
 
       // Revenue in the selected month
       const monthRevenue = barberTransactions.reduce((sum, t) => sum + t.total, 0)
@@ -80,7 +81,7 @@ export const Staff: React.FC = () => {
       const lastTransaction = barberTransactions[0]
 
       stats[barber.id!] = {
-        clientCount: allUniqueClients.size,
+        clientCount: uniqueClients,
         monthlyRevenue: monthRevenue,
         totalRevenue: monthRevenue,
         lastVisit: lastTransaction?.date
@@ -266,7 +267,7 @@ export const Staff: React.FC = () => {
   }
 
   const totalMonthlyRevenue = Object.values(staffStats).reduce((sum, s) => sum + s.monthlyRevenue, 0)
-  const monthTransactionCount = transactions.filter(t => String(t.date).startsWith(selectedMonth)).length
+  const monthTransactionCount = transactions.filter(t => String(t.date).startsWith(selectedMonth) && isCountableTransaction(t)).length
   const activeBarbers = barbers.filter(b => b.active).length
 
   const selectedDoctorTransactions = selectedBarberForDetail?.id
@@ -276,7 +277,7 @@ export const Staff: React.FC = () => {
     : []
   const visibleDoctorHistory = selectedDoctorTransactions.slice(0, historyLimit)
   const doctorMonthRevenue = selectedDoctorTransactions
-    .filter((t) => String(t.date).startsWith(selectedMonth))
+    .filter((t) => String(t.date).startsWith(selectedMonth) && isCountableTransaction(t))
     .reduce((sum, t) => sum + (t.total || 0), 0)
 
   return (

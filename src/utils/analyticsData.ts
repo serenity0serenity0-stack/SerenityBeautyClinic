@@ -12,6 +12,7 @@
  */
 import type { Expense, Transaction } from '@/db/supabase'
 import { eachDay, weekdayOf } from './analyticsRange'
+import { isCountableTransaction } from './counting'
 
 export interface Totals {
   revenue: number
@@ -71,8 +72,7 @@ const toNumber = (value: unknown): number => {
  * `pending` status is an invoice that has not been settled. Both used to be
  * included, which inflated revenue, net profit and the average ticket.
  */
-export const isCountable = (tx: Transaction): boolean =>
-  tx.is_completed !== false && tx.status !== 'pending'
+export const isCountable = isCountableTransaction
 
 /** Hours 0-23 from any stored time format ("9:05", "09:05", ISO timestamp). */
 export const parseHour = (time?: string | null): number | null => {

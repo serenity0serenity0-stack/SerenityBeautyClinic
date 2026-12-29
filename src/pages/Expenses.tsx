@@ -4,6 +4,7 @@ import { GlassCard } from '../components/ui/GlassCard'
 import { Modal } from '../components/ui/Modal'
 import { useExpenses } from '../db/hooks/useExpenses'
 import { getEgyptDateString, getEgyptYearMonth } from '../utils/egyptTime'
+import { lastDayOfMonth } from '../utils/counting'
 import { motion } from 'framer-motion'
 import { Trash2, Plus } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -12,9 +13,14 @@ import { Skeleton, KpiValueSkeleton, ExpenseRowSkeleton } from '../components/sk
 
 export const Expenses: React.FC = () => {
   const { t } = useTranslation()
-  const { expenses, loading: expensesLoading, addExpense, deleteExpense } = useExpenses()
-  const [isModalOpen, setIsModalOpen] = useState(false)
   const [selectedMonth, setSelectedMonth] = useState(getEgyptYearMonth())
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  // Fetch the selected month, not a fixed 90-day window: the month filter used
+  // to show 0.00 for any month older than that, with no explanation.
+  const { expenses, loading: expensesLoading, addExpense, deleteExpense } = useExpenses({
+    dateFrom: `${selectedMonth}-01`,
+    dateTo: lastDayOfMonth(selectedMonth),
+  })
   const [formData, setFormData] = useState({
     category: 'supplies',
     amount: 0,
