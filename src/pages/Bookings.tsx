@@ -535,13 +535,13 @@ export const Bookings: React.FC = () => {
 
       {/* Header */}
       <div className="flex flex-wrap justify-between items-center gap-3 mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-white">{t('bookings.page_title')}</h1>
+        <h1 className="ds-page-title">{t('bookings.page_title')}</h1>
         <div className="flex flex-wrap gap-2">
           <motion.button
             onClick={() => setShowWorkingHoursModal(true)}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="flex items-center gap-2 bg-blue-500/20 text-blue-300 px-4 py-2 rounded-lg font-semibold hover:bg-blue-500/30 transition border border-blue-500/30"
+            className="flex items-center gap-2 bg-blue-500/20 text-blue-300 px-4 py-2 rounded-[var(--ds-radius-sm)] font-semibold hover:bg-blue-500/30 transition border border-blue-500/30"
             title={t('bookings.set_hours')}
           >
             <Clock size={18} />
@@ -554,7 +554,7 @@ export const Bookings: React.FC = () => {
             }}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="flex items-center gap-2 bg-amber-500/20 text-amber-300 px-4 py-2 rounded-lg font-semibold hover:bg-amber-500/30 transition border border-amber-500/30"
+            className="flex items-center gap-2 bg-amber-500/20 text-amber-300 px-4 py-2 rounded-[var(--ds-radius-sm)] font-semibold hover:bg-amber-500/30 transition border border-amber-500/30"
             title={t('bookings.waitlist')}
           >
             <Clock size={18} />
@@ -568,7 +568,7 @@ export const Bookings: React.FC = () => {
             }}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="flex items-center gap-2 bg-gradient-to-r from-pink-500 to-pink-600 text-white px-4 sm:px-6 py-2 rounded-lg font-semibold hover:from-pink-600 hover:to-pink-700 transition shadow-lg hover:shadow-pink-500/50"
+            className="flex items-center gap-2 ds-btn ds-btn--primary px-4 sm:px-6"
           >
             <Plus size={20} />{t('bookings.auto_19')}</motion.button>
         </div>
@@ -580,7 +580,7 @@ export const Bookings: React.FC = () => {
           <button
             key={tabKey}
             onClick={() => { setTab(tabKey); setSelectedDate(null) }}
-            className={`px-4 py-2 rounded-lg font-semibold text-sm transition ${tab === tabKey ? 'bg-gradient-to-r from-pink-600 to-pink-700 text-white' : 'bg-white/10 text-gray-300 hover:bg-white/15'}`}
+            className={`px-4 py-2 rounded-[var(--ds-radius-sm)] font-semibold text-sm transition ${tab === tabKey ? 'bg-gradient-to-r from-pink-600 to-pink-700 text-white' : 'bg-[var(--ds-surface-raised)] text-gray-300 hover:bg-[var(--ds-surface-raised)]'}`}
           >
             {tabKey === 'today' ? t('bookings.auto_15') : tabKey === 'upcoming' ? t('bookings.auto_16') : t('bookings.auto_17')} ({tabKey === 'today' ? todayBookings.length : tabKey === 'upcoming' ? upcomingBookings.length : previousBookings.length})
           </button>
@@ -621,7 +621,7 @@ export const Bookings: React.FC = () => {
       {loading ? (
         <div className="space-y-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="glass-dark rounded-lg p-4 border border-white/10 animate-pulse h-12" />
+            <div key={i} className="glass-dark rounded-[var(--ds-radius-sm)] p-4 border border-[var(--ds-border)] animate-pulse h-12" />
           ))}
         </div>
       ) : days.length === 0 ? (
@@ -630,7 +630,7 @@ export const Bookings: React.FC = () => {
           <p>{t('bookings.no_bookings')}</p>
           <button
             onClick={() => { setSearch(''); setStatusFilter('all'); setStaffFilter('all'); setServiceFilter('all'); setSelectedDate(null) }}
-            className="mt-4 px-4 py-2 bg-white/10 text-white rounded-lg border border-white/20 text-sm hover:bg-white/20"
+            className="mt-4 px-4 py-2 bg-[var(--ds-surface-raised)] text-white rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm hover:bg-[var(--ds-surface-raised)]"
           >
             {t('bookings.clear_filters')}
           </button>
@@ -673,18 +673,18 @@ export const Bookings: React.FC = () => {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-dark rounded-lg p-6 sm:p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-pink-500/20"
+              className="glass-dark rounded-[var(--ds-radius-sm)] p-6 sm:p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-pink-500/20"
               role="dialog"
               aria-modal="true"
               aria-label={editingId ? t('bookings.auto_18') : t('bookings.auto_19')}
             >
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xl sm:text-2xl font-bold text-white">
+                <h2 className="ds-section-title">
                   {editingId ? t('bookings.auto_18') : t('bookings.auto_19')}
                 </h2>
                 <button
                   onClick={() => setShowModal(false)}
-                  className="p-2 hover:bg-white/10 rounded transition"
+                  className="p-2 hover:bg-[var(--ds-surface-raised)] rounded transition"
                   aria-label={t('common.close')}
                 >
                   <X size={20} className="text-gray-400" />
@@ -705,7 +705,7 @@ export const Bookings: React.FC = () => {
                           setFormData({ ...formData, barber_id: e.target.value })
                         }
                       }}
-                      className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border-2 border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
+                      className="w-full bg-[var(--ds-surface-raised)] text-white px-4 py-2 rounded-[var(--ds-radius-sm)] border-2 border-[var(--ds-border-strong)] focus:border-pink-500 focus:outline-none focus:bg-[var(--ds-surface-raised)] transition"
                     >
                       <option value="">{t('bookings.choose_doctor_option')}</option>
                       {barbers
@@ -737,7 +737,7 @@ export const Bookings: React.FC = () => {
                           }
                         }}
                         whileHover={{ scale: 1.02 }}
-                        className="w-full bg-purple-500/20 text-purple-300 px-4 py-2 rounded-lg border-2 border-purple-500/30 hover:bg-purple-500/30 transition font-semibold flex items-center justify-center gap-2"
+                        className="w-full bg-purple-500/20 text-purple-300 px-4 py-2 rounded-[var(--ds-radius-sm)] border-2 border-purple-500/30 hover:bg-purple-500/30 transition font-semibold flex items-center justify-center gap-2"
                       >
                         <Zap size={16} />
                         {t('bookings.smart_pick')}
@@ -746,7 +746,7 @@ export const Bookings: React.FC = () => {
                   </div>
 
                   {formData.barber_id && (
-                    <div className="mt-2 p-3 bg-green-500/10 border border-green-500/30 rounded-lg">
+                    <div className="mt-2 p-3 bg-green-500/10 border border-green-500/30 rounded-[var(--ds-radius-sm)]">
                       <p className="text-green-400 text-sm font-semibold">
                         ✓ {barbers?.find((b) => b.id === formData.barber_id)?.name}
                       </p>
@@ -765,13 +765,13 @@ export const Bookings: React.FC = () => {
                       placeholder={t('bookings.search_client_ph')}
                       value={formData.searchQuery}
                       onChange={(e) => handleClientSearch(e.target.value)}
-                      className="w-full bg-white/15 text-white px-4 py-2 rounded-lg border-2 border-white/30 focus:border-pink-500 focus:outline-none focus:bg-white/20 transition placeholder-gray-300 pe-10"
+                      className="w-full bg-[var(--ds-surface-raised)] text-white px-4 py-2 rounded-[var(--ds-radius-sm)] border-2 border-white/30 focus:border-pink-500 focus:outline-none focus:bg-white/20 transition placeholder-gray-300 pe-10"
                     />
                     <Search className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
 
                     {/* Search Results Dropdown */}
                     {showSearchResults && searchResults.length > 0 && (
-                      <div className="absolute top-full start-0 w-full mt-1 bg-gray-900 border-2 border-pink-500 rounded-lg shadow-2xl z-50 max-h-48 overflow-y-auto">
+                      <div className="absolute top-full start-0 w-full mt-1 bg-gray-900 border-2 border-pink-500 rounded-[var(--ds-radius-sm)] shadow-2xl z-50 max-h-48 overflow-y-auto">
                         {searchResults.map((client) => (
                           <motion.button
                             key={client.id}
@@ -789,7 +789,7 @@ export const Bookings: React.FC = () => {
                   </div>
 
                   {formData.client_id && (
-                    <div className="mt-2 p-3 bg-green-500/10 border border-green-500/30 rounded-lg">
+                    <div className="mt-2 p-3 bg-green-500/10 border border-green-500/30 rounded-[var(--ds-radius-sm)]">
                       <p className="text-green-400 text-sm font-semibold">
                         ✓ {formData.client_name} ({formData.client_phone})
                       </p>
@@ -808,7 +808,7 @@ export const Bookings: React.FC = () => {
                         type="date"
                         value={formData.booking_date}
                         onChange={(e) => setFormData({ ...formData, booking_date: e.target.value })}
-                        className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border-2 border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
+                        className="w-full bg-[var(--ds-surface-raised)] text-white px-4 py-2 rounded-[var(--ds-radius-sm)] border-2 border-[var(--ds-border-strong)] focus:border-pink-500 focus:outline-none focus:bg-[var(--ds-surface-raised)] transition"
                       />
                     </div>
                     <div>
@@ -822,7 +822,7 @@ export const Bookings: React.FC = () => {
                             setFormData({ ...formData, booking_time: e.target.value })
                           }
                         }}
-                        className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border-2 border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
+                        className="w-full bg-[var(--ds-surface-raised)] text-white px-4 py-2 rounded-[var(--ds-radius-sm)] border-2 border-[var(--ds-border-strong)] focus:border-pink-500 focus:outline-none focus:bg-[var(--ds-surface-raised)] transition"
                       >
                         {availableSlots.length === 0 ? (
                           <option value="">{t('bookings.pick_date_first')}</option>
@@ -845,7 +845,7 @@ export const Bookings: React.FC = () => {
                   </div>
 
                   {/* Available Times Grid */}
-                  <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+                  <div className="bg-[var(--ds-surface-raised)] rounded-[var(--ds-radius-sm)] p-4 border border-[var(--ds-border)]">
                     <p className="text-xs text-gray-400 mb-3">
                       {t('bookings.legend')}
                     </p>
@@ -889,7 +889,7 @@ export const Bookings: React.FC = () => {
                     <motion.div
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="bg-blue-500/10 border-2 border-blue-500/30 rounded-lg p-4"
+                      className="bg-blue-500/10 border-2 border-blue-500/30 rounded-[var(--ds-radius-sm)] p-4"
                     >
                       <div className="flex items-center gap-2 mb-2">
                         <CheckCircle2 size={18} className="text-blue-400" />
@@ -942,7 +942,7 @@ export const Bookings: React.FC = () => {
                       const raw = e.target.value
                       setFormData({ ...formData, duration: raw === '' ? 0 : parseInt(raw, 10) })
                     }}
-                    className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
+                    className="w-full bg-[var(--ds-surface-raised)] text-white px-4 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] focus:border-pink-500 focus:outline-none focus:bg-[var(--ds-surface-raised)] transition"
                   />
                   <p className="text-xs text-gray-400 mt-1">
                     {t('bookings.duration_hint')}
@@ -959,7 +959,7 @@ export const Bookings: React.FC = () => {
                     placeholder={t('bookings.service_type_ph')}
                     value={formData.service_type}
                     onChange={(e) => setFormData({ ...formData, service_type: e.target.value })}
-                    className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border-2 border-white/20 focus:border-pink-500 focus:outline-none focus:bg-white/15 transition"
+                    className="w-full bg-[var(--ds-surface-raised)] text-white px-4 py-2 rounded-[var(--ds-radius-sm)] border-2 border-[var(--ds-border-strong)] focus:border-pink-500 focus:outline-none focus:bg-[var(--ds-surface-raised)] transition"
                   />
                 </div>
 
@@ -969,7 +969,7 @@ export const Bookings: React.FC = () => {
                     type="submit"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    className="flex-1 bg-gradient-to-r from-pink-500 to-pink-600 text-white px-6 py-3 rounded-lg font-semibold hover:from-pink-600 hover:to-pink-700 transition shadow-lg hover:shadow-pink-500/50"
+                    className="ds-btn ds-btn--primary flex-1 px-6 py-3"
                   >
                     {editingId ? t('bookings.auto_26') : t('bookings.auto_27')}
                   </motion.button>
@@ -978,7 +978,7 @@ export const Bookings: React.FC = () => {
                     onClick={() => setShowModal(false)}
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    className="flex-1 bg-white/10 text-white px-6 py-3 rounded-lg font-semibold hover:bg-white/20 transition"
+                    className="flex-1 bg-[var(--ds-surface-raised)] text-white px-6 py-3 rounded-[var(--ds-radius-sm)] font-semibold hover:bg-[var(--ds-surface-raised)] transition"
                   >
                     {t('common.cancel')}
                   </motion.button>
@@ -1004,16 +1004,16 @@ export const Bookings: React.FC = () => {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="force-dark bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-8 shadow-2xl max-w-md w-full border border-white/10"
+              className="force-dark bg-gradient-to-br from-gray-900 to-gray-800 rounded-[var(--ds-radius-lg)] p-8 shadow-2xl max-w-md w-full border border-[var(--ds-border)]"
               role="dialog"
               aria-modal="true"
               aria-label={t('bookings.working_hours')}
             >
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-white">⏰ {t('bookings.working_hours')}</h2>
+                <h2 className="ds-section-title">⏰ {t('bookings.working_hours')}</h2>
                 <button
                   onClick={() => setShowWorkingHoursModal(false)}
-                  className="p-2 hover:bg-white/10 rounded transition"
+                  className="p-2 hover:bg-[var(--ds-surface-raised)] rounded transition"
                   aria-label={t('common.close')}
                 >
                   <X size={20} className="text-gray-400" />
@@ -1033,7 +1033,7 @@ export const Bookings: React.FC = () => {
                         start: Math.min(parseInt(e.target.value), workingHours.end),
                       })
                     }
-                    className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border border-white/20 focus:border-pink-500 focus:outline-none"
+                    className="w-full bg-[var(--ds-surface-raised)] text-white px-4 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] focus:border-pink-500 focus:outline-none"
                   >
                     {Array.from({ length: 24 }, (_, i) => (
                       <option key={i} value={i}>
@@ -1055,7 +1055,7 @@ export const Bookings: React.FC = () => {
                         end: Math.max(parseInt(e.target.value), workingHours.start),
                       })
                     }
-                    className="w-full bg-white/10 text-white px-4 py-2 rounded-lg border border-white/20 focus:border-pink-500 focus:outline-none"
+                    className="w-full bg-[var(--ds-surface-raised)] text-white px-4 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] focus:border-pink-500 focus:outline-none"
                   >
                     {Array.from({ length: 24 }, (_, i) => (
                       <option key={i} value={i}>
@@ -1065,7 +1065,7 @@ export const Bookings: React.FC = () => {
                   </select>
                 </div>
 
-                <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4 text-sm text-blue-300">
+                <div className="bg-blue-500/10 border border-blue-500/30 rounded-[var(--ds-radius-sm)] p-4 text-sm text-blue-300">
                   💡 {t('bookings.hours_summary', {
                     from: `${String(workingHours.start).padStart(2, '0')}:00`,
                     to: `${String(workingHours.end).padStart(2, '0')}:00`,
@@ -1087,7 +1087,7 @@ export const Bookings: React.FC = () => {
                   }}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  className="w-full bg-gradient-to-r from-pink-600 to-pink-700 text-dark px-6 py-3 rounded-lg font-semibold hover:from-pink-700 hover:to-pink-800 transition mt-6"
+                  className="ds-btn ds-btn--primary w-full px-6 py-3 mt-6"
                 >
                   {t('bookings.save_hours')}
                 </motion.button>

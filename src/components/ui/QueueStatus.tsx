@@ -281,7 +281,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
             {t('bookings.wait') || 'انتظار'}
           </div>
           <div className="text-2xl font-bold text-amber-400">
-            {t('bookings.minute', { count: queueInfo.waitingMinutes })}
+            {t('bookings.wait_value', { count: queueInfo.waitingMinutes })}
           </div>
         </motion.div>
 

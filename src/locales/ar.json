@@ -706,7 +706,13 @@
     "minute_few": "دقائق",
     "minute_many": "دقيقة",
     "minute": "دقيقة",
-    "queue_ahead": "هناك {{count}} أشخاص أمامك. الوقت المتوقع للانتظار حوالي {{minutes}} دقيقة."
+    "queue_ahead": "هناك {{count}} أشخاص أمامك. الوقت المتوقع للانتظار حوالي {{minutes}} دقيقة.",
+    "wait_value_zero": "0 دقيقة",
+    "wait_value_one": "دقيقة واحدة",
+    "wait_value_two": "دقيقتين",
+    "wait_value_few": "{{count}} دقائق",
+    "wait_value_many": "{{count}} دقيقة",
+    "wait_value_other": "{{count}} دقيقة"
   },
   "portal": {
     "nav": {

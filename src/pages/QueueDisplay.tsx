@@ -242,7 +242,7 @@ export const QueueDisplay: React.FC = () => {
           <div className="bg-amber-600 rounded-lg p-3 text-center">
             <Clock className="w-5 h-5 text-amber-200 mx-auto mb-2" />
             <p className="text-2xl font-bold text-white">
-              {t('bookings.minute', { count: queueInfo.waitingMinutes })}
+              {t('bookings.wait_value', { count: queueInfo.waitingMinutes })}
             </p>
             <p className="text-xs text-amber-200">
               {t('bookings.wait') || 'انتظار'}

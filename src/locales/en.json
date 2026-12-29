@@ -718,7 +718,10 @@
     "minute_few": "minutes",
     "minute_many": "minutes",
     "minute": "min",
-    "queue_ahead": "{{count}} ahead of you. Estimated wait about {{minutes}} minutes."
+    "queue_ahead": "{{count}} ahead of you. Estimated wait about {{minutes}} minutes.",
+    "wait_value_zero": "0 minutes",
+    "wait_value_one": "{{count}} minute",
+    "wait_value_other": "{{count}} minutes"
   },
   "portal": {
     "nav": {
