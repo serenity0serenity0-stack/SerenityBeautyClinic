@@ -58,7 +58,9 @@
     "allRightsReserved": "All rights reserved.",
     "days": "Days",
     "info": "Info",
-    "created": "Created"
+    "created": "Created",
+    "no_services": "No services",
+    "notes": "Notes"
   },
   "navigation": {
     "dashboard": "Dashboard",
@@ -81,7 +83,9 @@
     "total_clients": "Total Clients",
     "staff_phone": "Doctor Phone",
     "staff_email": "Doctor Email",
-    "staff_earnings": "Doctor Earnings"
+    "staff_earnings": "Doctor Earnings",
+    "barbers_title": "Doctors",
+    "barbers_count": "{{count}} doctors"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -164,7 +168,9 @@
     "options_available_zero": "options",
     "options_available_two": "options",
     "options_available_few": "options",
-    "options_available_many": "options"
+    "options_available_many": "options",
+    "items": "items",
+    "options_available": "options"
   },
   "clients": {
     "title": "Clients",
@@ -292,7 +298,9 @@
     "delete_client_msg": "Delete this client? All their data and records will be removed and this cannot be undone.",
     "qty_ph": "Quantity",
     "am": "am",
-    "pm": "pm"
+    "pm": "pm",
+    "st_pending": "Waiting",
+    "st_cancelled": "Cancelled"
   },
   "services": {
     "title": "Services & prices",
@@ -404,7 +412,8 @@
     "monthly_summary": "Monthly Summary",
     "total_expenses": "Total Expenses",
     "month_filter": "Filter by Month",
-    "month": "Month"
+    "month": "Month",
+    "delete_expense": "Delete expense"
   },
   "analytics": {
     "title": "Analytics",
@@ -693,7 +702,8 @@
     "minute_zero": "minutes",
     "minute_two": "minutes",
     "minute_few": "minutes",
-    "minute_many": "minutes"
+    "minute_many": "minutes",
+    "minute": "min"
   },
   "portal": {
     "nav": {
@@ -936,5 +946,66 @@
     "wait_add_failed": "Could not add to the waiting list",
     "wait_update_failed": "Could not update the waiting list",
     "wait_remove_failed": "Could not remove the client from the waiting list"
+  },
+  "admin": {
+    "billing": {
+      "title": "Billing",
+      "amount_due": "Amount due",
+      "description": "Description",
+      "error_fetch": "Could not load the billing data",
+      "export_csv": "Export CSV",
+      "no_data": "No data",
+      "over_quota": "Over quota",
+      "plan": "Plan",
+      "pricing_type": "Pricing type",
+      "shop_name": "Shop name",
+      "usage_this_month": "Usage this month"
+    },
+    "dashboard": {
+      "title": "Admin dashboard",
+      "active_shops": "Active shops",
+      "create_shop": "Create a shop",
+      "monthly_revenue": "Monthly revenue",
+      "quick_actions": "Quick actions",
+      "recent_shops": "Recent shops",
+      "total_revenue": "Total revenue",
+      "total_shops": "Total shops",
+      "view_all_shops": "View all shops"
+    },
+    "plans": {
+      "per_service": "Per service",
+      "per_transaction": "Per transaction",
+      "quota": "Quota"
+    },
+    "shops": {
+      "no_shops": "No shops yet",
+      "subscription_status": "Subscription status"
+    }
+  },
+  "shop": {
+    "billing": {
+      "title": "Billing",
+      "active": "Active",
+      "contact_admin": "Contact the admin",
+      "contact_admin_plan": "Contact the admin to change your plan",
+      "current_plan": "Current plan",
+      "days_left": "{{count}} days left",
+      "estimated_bill": "Estimated bill",
+      "expired": "Expired",
+      "expiring_soon": "Expiring soon",
+      "monthly_price": "Monthly price",
+      "no_plan_assigned": "No plan assigned",
+      "over_quota": "Over quota",
+      "per_service": "Per service",
+      "per_transaction": "Per transaction",
+      "price_per_unit": "Price per unit",
+      "pricing_type": "Pricing type",
+      "quota_limit": "Quota limit",
+      "quota_plan": "Quota plan",
+      "subscription_end_date": "Subscription end date",
+      "transactions": "Transactions",
+      "usage_history": "Usage history",
+      "usage_this_month": "Usage this month"
+    }
   }
 }

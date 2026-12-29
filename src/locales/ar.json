@@ -58,7 +58,9 @@
     "allRightsReserved": "جميع الحقوق محفوظة.",
     "days": "أيام",
     "info": "معلومات",
-    "created": "تم الإنشاء"
+    "created": "تم الإنشاء",
+    "no_services": "لا توجد خدمات",
+    "notes": "ملاحظات"
   },
   "navigation": {
     "dashboard": "لوحة التحكم",
@@ -154,7 +156,9 @@
     "options_available_zero": "خيار",
     "options_available_two": "خيارين",
     "options_available_few": "خيارات",
-    "options_available_many": "خيار"
+    "options_available_many": "خيار",
+    "items": "صنف",
+    "options_available": "خيارات"
   },
   "clients": {
     "title": "العملاء",
@@ -282,7 +286,9 @@
     "delete_client_msg": "هل أنت متأكد من حذف هذا العميل؟ سيتم حذف جميع بياناته وسجلاته ولا يمكن التراجع عن هذا الإجراء.",
     "qty_ph": "الكمية",
     "am": "صباحاً",
-    "pm": "مساءً"
+    "pm": "مساءً",
+    "st_pending": "قيد الانتظار",
+    "st_cancelled": "ملغاة"
   },
   "services": {
     "title": "الخدمات والأسعار",
@@ -394,7 +400,8 @@
     "monthly_summary": "ملخص الشهر",
     "total_expenses": "إجمالي المصروفات",
     "month_filter": "تصفية حسب الشهر",
-    "month": "الشهر"
+    "month": "الشهر",
+    "delete_expense": "حذف المصروف"
   },
   "analytics": {
     "title": "التحليلات",
@@ -683,7 +690,8 @@
     "minute_zero": "دقيقة",
     "minute_two": "دقيقتين",
     "minute_few": "دقائق",
-    "minute_many": "دقيقة"
+    "minute_many": "دقيقة",
+    "minute": "دقيقة"
   },
   "portal": {
     "nav": {
@@ -741,7 +749,9 @@
     "month_revenue": "أرباح الشهر",
     "add_staff": "إضافة طبيب جديد",
     "staff_name": "اسم الطبيب",
-    "staff_phone": "التليفون"
+    "staff_phone": "التليفون",
+    "barbers_title": "الأطباء",
+    "barbers_count": "{{count}} طبيب"
   },
   "dailylogs": {
     "tab_all": "الكل",
@@ -936,5 +946,66 @@
     "wait_add_failed": "خطأ في الإضافة إلى قائمة الانتظار",
     "wait_update_failed": "خطأ في تحديث قائمة الانتظار",
     "wait_remove_failed": "خطأ في إزالة العميل من قائمة الانتظار"
+  },
+  "admin": {
+    "billing": {
+      "title": "الفواتير",
+      "amount_due": "المستحق",
+      "description": "الوصف",
+      "error_fetch": "تعذر تحميل بيانات الفواتير",
+      "export_csv": "تصدير CSV",
+      "no_data": "لا توجد بيانات",
+      "over_quota": "تجاوز الحد",
+      "plan": "الخطة",
+      "pricing_type": "نوع التسعير",
+      "shop_name": "اسم الصالون",
+      "usage_this_month": "الاستخدام هذا الشهر"
+    },
+    "dashboard": {
+      "title": "لوحة تحكم الإدارة",
+      "active_shops": "الصالونات النشطة",
+      "create_shop": "إنشاء صالون",
+      "monthly_revenue": "إيراد الشهر",
+      "quick_actions": "إجراءات سريعة",
+      "recent_shops": "أحدث الصالونات",
+      "total_revenue": "إجمالي الإيراد",
+      "total_shops": "إجمالي الصالونات",
+      "view_all_shops": "عرض كل الصالونات"
+    },
+    "plans": {
+      "per_service": "لكل خدمة",
+      "per_transaction": "لكل عملية",
+      "quota": "الحد"
+    },
+    "shops": {
+      "no_shops": "لا توجد صالونات بعد",
+      "subscription_status": "حالة الاشتراك"
+    }
+  },
+  "shop": {
+    "billing": {
+      "title": "الفاتورة",
+      "active": "نشط",
+      "contact_admin": "تواصل مع الإدارة",
+      "contact_admin_plan": "تواصل مع الإدارة لتغيير خطتك",
+      "current_plan": "الخطة الحالية",
+      "days_left": "متبقي {{count}} يوم",
+      "estimated_bill": "الفاتورة التقديرية",
+      "expired": "منتهي",
+      "expiring_soon": "ينتهي قريباً",
+      "monthly_price": "السعر الشهري",
+      "no_plan_assigned": "لا توجد خطة مسندة",
+      "over_quota": "تجاوز الحد",
+      "per_service": "لكل خدمة",
+      "per_transaction": "لكل عملية",
+      "price_per_unit": "السعر لكل وحدة",
+      "pricing_type": "نوع التسعير",
+      "quota_limit": "حد الاستخدام",
+      "quota_plan": "خطة الاستخدام",
+      "subscription_end_date": "تاريخ انتهاء الاشتراك",
+      "transactions": "العمليات",
+      "usage_history": "سجل الاستخدام",
+      "usage_this_month": "الاستخدام هذا الشهر"
+    }
   }
 }
