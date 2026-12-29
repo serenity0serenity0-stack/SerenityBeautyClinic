@@ -230,13 +230,13 @@ export const ShopBilling = () => {
     <div className='space-y-6 pb-8'>
       {/* Header */}
       <div>
-        <h1 className='text-3xl font-bold text-white mb-2'>{t('shop.billing.title')}</h1>
+        <h1 className='ds-page-title mb-2'>{t('shop.billing.title')}</h1>
         <p className='text-slate-400'>{shopData.name}</p>
       </div>
 
       {/* Subscription Status Alert */}
       <div
-        className={`glass rounded-xl border p-6 ${subscriptionStatus?.color} flex items-start gap-4`}
+        className={`ds-card p-6 ${subscriptionStatus?.color} flex items-start gap-4`}
       >
         <StatusIcon size={24} className={subscriptionStatus?.textColor} />
         <div className='flex-1'>
@@ -261,7 +261,7 @@ export const ShopBilling = () => {
       {/* Plan Details Cards */}
       <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
         {/* Current Plan */}
-        <div className='glass rounded-xl border border-white/10 p-6'>
+        <div className='ds-card p-6'>
           <h3 className='text-sm font-semibold text-slate-200 mb-4'>{t('shop.billing.current_plan')}</h3>
           {shopData.plan ? (
             <div className='space-y-3'>
@@ -303,7 +303,7 @@ export const ShopBilling = () => {
         </div>
 
         {/* Estimated Bill */}
-        <div className='glass rounded-xl border border-white/10 p-6'>
+        <div className='ds-card p-6'>
           <h3 className='text-sm font-semibold text-slate-200 mb-4'>{t('shop.billing.estimated_bill')}</h3>
           <p className='text-4xl font-bold text-gold-400 mb-2'>{formatCurrency(estimatedBill)}</p>
           <p className='text-xs text-slate-400'>
@@ -320,7 +320,7 @@ export const ShopBilling = () => {
 
       {/* Usage Section */}
       {shopData.plan?.pricing_type === 'quota' && (
-        <div className='glass rounded-xl border border-white/10 p-6'>
+        <div className='ds-card p-6'>
           <h3 className='text-sm font-semibold text-slate-200 mb-4'>{t('shop.billing.usage_this_month')}</h3>
           <div className='space-y-4'>
             <div>
@@ -346,7 +346,7 @@ export const ShopBilling = () => {
               </div>
             </div>
             {usagePercentage && usagePercentage > 100 && (
-              <div className='bg-red-500/20 border border-red-500/30 rounded-lg p-3'>
+              <div className='bg-red-500/20 border border-red-500/30 rounded-[var(--ds-radius-sm)] p-3'>
                 <p className='text-red-300 text-sm'>{t('shop.billing.over_quota')}</p>
               </div>
             )}
@@ -356,7 +356,7 @@ export const ShopBilling = () => {
 
       {/* Usage History Chart */}
       {usageData.length > 0 && (
-        <div className='glass rounded-xl border border-white/10 p-6'>
+        <div className='ds-card p-6'>
           <h3 className='text-sm font-semibold text-slate-200 mb-4'>{t('shop.billing.usage_history')}</h3>
           <div className='w-full h-80'>
             <ResponsiveContainer width='100%' height='100%'>

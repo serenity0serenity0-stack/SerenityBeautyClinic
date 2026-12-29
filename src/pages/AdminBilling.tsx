@@ -175,12 +175,12 @@ export const AdminBilling = () => {
       {/* Header */}
       <div className='flex items-center justify-between'>
         <div>
-          <h1 className='text-3xl font-bold text-white mb-2'>{t('admin.billing.title')}</h1>
+          <h1 className='ds-page-title mb-2'>{t('admin.billing.title')}</h1>
           <p className='text-slate-400'>{t('admin.billing.description')}</p>
         </div>
         <button
           onClick={handleExportCSV}
-          className='px-6 py-3 bg-gradient-to-r from-gold-400 to-gold-500 text-slate-900 font-semibold rounded-lg hover:shadow-lg hover:shadow-gold-400/30 transition flex items-center gap-2'
+          className='px-6 py-3 bg-gradient-to-r from-gold-400 to-gold-500 text-slate-900 font-semibold rounded-[var(--ds-radius-sm)] hover:shadow-lg hover:shadow-gold-400/30 transition flex items-center gap-2'
         >
           <Download size={20} />
           {t('admin.billing.export_csv')}
@@ -188,17 +188,17 @@ export const AdminBilling = () => {
       </div>
 
       {/* Total Revenue Card */}
-      <div className='glass rounded-xl border border-white/10 p-6'>
+      <div className='ds-card p-6'>
         <p className='text-slate-400 text-sm mb-2'>{t('admin.dashboard.monthly_revenue')}</p>
         <p className='text-4xl font-bold text-gold-400'>{formatCurrency(totalRevenue)}</p>
       </div>
 
       {/* Billing Table */}
-      <div className='glass rounded-xl overflow-hidden border border-white/10'>
+      <div className='ds-card overflow-hidden border border-[var(--ds-border)]'>
         <div className='overflow-x-auto'>
           <table className='w-full'>
             <thead>
-              <tr className='border-b border-white/10 bg-white/5'>
+              <tr className='border-b border-[var(--ds-border)] bg-[var(--ds-surface-raised)]'>
                 <th className='px-6 py-4 text-sm font-semibold text-slate-200'>
                   {t('admin.billing.shop_name')}
                 </th>
@@ -228,7 +228,7 @@ export const AdminBilling = () => {
                 </tr>
               ) : (
                 billings.map(billing => (
-                  <tr key={billing.shop_id} className='border-b border-white/5 hover:bg-white/5 transition'>
+                  <tr key={billing.shop_id} className='border-b border-white/5 hover:bg-[var(--ds-surface-raised)] transition'>
                     <td className='px-6 py-4 text-white font-medium'>{billing.shop_name}</td>
                     <td className='px-6 py-4 text-slate-300 text-sm'>{billing.owner_email}</td>
                     <td className='px-6 py-4 text-slate-300 text-sm'>{billing.plan_name}</td>
@@ -260,7 +260,7 @@ export const AdminBilling = () => {
 
       {/* Summary Footer */}
       {billings.length > 0 && (
-        <div className='glass rounded-xl border border-white/10 p-6 flex items-center justify-between'>
+        <div className='ds-card p-6 flex items-center justify-between'>
           <div>
             <p className='text-slate-400 text-sm'>{t('admin.dashboard.total_revenue')}</p>
             <p className='text-2xl font-bold text-white'>{formatCurrency(totalRevenue)}</p>
