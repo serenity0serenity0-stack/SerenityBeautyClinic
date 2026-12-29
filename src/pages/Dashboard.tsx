@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatMoney } from '../utils/formatCurrency'
 import { useQueryClient } from '@tanstack/react-query'
 import { GlassCard } from '../components/ui/GlassCard'
 import { AnimatedCounter } from '../components/ui/AnimatedCounter'
@@ -16,7 +17,7 @@ import { TrendingUp, TrendingDown, Users, DollarSign, RefreshCw } from 'lucide-r
 import { Skeleton, KpiValueSkeleton, ListSkeleton } from '../components/skeletons'
 
 export const Dashboard: React.FC = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { clinicId } = useAuth()
   const queryClient = useQueryClient()
   // Dashboard KPIs only need the current calendar month, not 90 days of data.
@@ -125,7 +126,7 @@ export const Dashboard: React.FC = () => {
 
   console.log('Dashboard render: transLoading=', transLoading, 'isRefreshing=', isRefreshing, 'loading=', loading)
 
-  const KPICard = ({ title, value, icon: Icon, suffix = '', loading = false }: any) => (
+  const KPICard = ({ title, value, icon: Icon, suffix = '', loading = false, money = false }: any) => (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
@@ -135,15 +136,15 @@ export const Dashboard: React.FC = () => {
       <GlassCard>
         <div className="flex flex-col justify-between h-full">
           <p className="text-sm text-gray-400 mb-3">{title}</p>
-          <div className="flex items-end justify-between">
+          <div className="flex items-end justify-between gap-2 min-w-0">
             <div>
-              <div className="text-2xl md:text-3xl font-bold text-gold-400">
+              <div className="text-lg md:text-3xl font-bold text-gold-400 whitespace-nowrap">
                 <Skeleton loading={loading} skeleton={<KpiValueSkeleton />}>
-                  <AnimatedCounter value={value} duration={1} suffix={suffix} />
+                  {money ? formatMoney(value, i18n.language) : <AnimatedCounter value={value} duration={1} suffix={suffix} />}
                 </Skeleton>
               </div>
             </div>
-            <div className="p-2 md:p-3 bg-gold-400/10 rounded-lg">
+            <div className="hidden sm:block p-2 md:p-3 bg-gold-400/10 rounded-lg shrink-0">
               <Icon className="text-gold-400" size={20} />
             </div>
           </div>
@@ -180,16 +181,16 @@ export const Dashboard: React.FC = () => {
           <span>{t('dashboard.transactions')}: {transactions?.length || 0} | {t('dashboard.expenses')}: {expenses?.length || 0}</span>
           {lastUpdated && <span className="ms-2">{t('dashboard.last_updated')}: {lastUpdated}</span>}
         </div>
-        <EgyptClock locale="ar" />
+        <EgyptClock locale={i18n.language === 'ar' ? 'ar' : 'en'} />
       </div>
 
       {/* KPI Cards - Grid Responsive */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
         <KPICard
           title={t('dashboard.today_revenue')}
           value={todayRevenue}
           icon={DollarSign}
-          suffix=" ج.م"
+          money
           loading={transLoading}
         />
         <KPICard
@@ -208,14 +209,14 @@ export const Dashboard: React.FC = () => {
           title={t('dashboard.today_expenses')}
           value={todayExpenses}
           icon={TrendingDown}
-          suffix=" ج.م"
+          money
           loading={expLoading}
         />
         <KPICard
           title={t('dashboard.daily_net')}
           value={todayRevenue - todayExpenses}
           icon={TrendingUp}
-          suffix=" ج.م"
+          money
           loading={transLoading || expLoading}
         />
       </div>
