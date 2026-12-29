@@ -109,12 +109,12 @@ export default function Login() {
         type="button"
         onClick={switchLanguage}
         aria-label={i18n.language === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
-        className="absolute -top-12 end-0 inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs text-white/80 transition hover:bg-white/20"
+        className="absolute -top-12 end-0 inline-flex items-center gap-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] bg-[var(--ds-surface-raised)] px-3 py-2 text-xs text-white/80 transition hover:bg-white/20"
       >
         <Globe size={14} aria-hidden="true" />
         {i18n.language === 'ar' ? 'English' : 'العربية'}
       </button>
-        <div className="backdrop-blur-2xl bg-gradient-to-br from-white/15 via-white/5 to-white/10 border border-white/20 rounded-3xl p-12 shadow-2xl">
+        <div className="backdrop-blur-2xl bg-gradient-to-br from-white/15 via-white/5 to-white/10 border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-lg)] p-12 shadow-2xl">
           {/* Header with Beauty Icon */}
           <div className="text-center mb-10">
             {/* Logo */}
@@ -156,7 +156,7 @@ export default function Login() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
-              className="mb-6 p-4 bg-amber-500/20 border border-amber-400/50 rounded-xl backdrop-blur-sm"
+              className="mb-6 p-4 bg-amber-500/20 border border-amber-400/50 rounded-[var(--ds-radius-md)] backdrop-blur-sm"
             >
               <p className="text-amber-200 text-sm font-medium">{logoutReason}</p>
             </motion.div>
@@ -168,7 +168,7 @@ export default function Login() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
-              className="mb-6 p-4 bg-red-500/20 border border-red-400/50 rounded-xl backdrop-blur-sm"
+              className="mb-6 p-4 bg-red-500/20 border border-red-400/50 rounded-[var(--ds-radius-md)] backdrop-blur-sm"
             >
               <p className="text-red-200 text-sm font-medium">{authError}</p>
             </motion.div>
@@ -192,7 +192,7 @@ export default function Login() {
                   placeholder={isRTL ? 'بريدك@example.com' : 'your@email.com'}
                   {...register('email')}
                   disabled={isSubmitting || authLoading}
-                  className={`w-full bg-white/10 border border-white/20 hover:border-white/30 rounded-xl pl-12 pr-4 py-4 text-white placeholder-gray-400 text-base focus:outline-none focus:border-hot-pink/60 focus:bg-white/15 focus:ring-2 focus:ring-hot-pink/20 transition duration-300 backdrop-blur-sm ${
+                  className={`w-full bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] hover:border-white/30 rounded-[var(--ds-radius-md)] pl-12 pr-4 py-4 text-white placeholder-gray-400 text-base focus:outline-none focus:border-hot-pink/60 focus:bg-white/15 focus:ring-2 focus:ring-hot-pink/20 transition duration-300 backdrop-blur-sm ${
                     errors.email ? 'border-red-500/50 focus:border-red-500/60' : ''
                   } disabled:opacity-50 disabled:cursor-not-allowed`}
                 />
@@ -224,7 +224,7 @@ export default function Login() {
                   placeholder="••••••••"
                   {...register('password')}
                   disabled={isSubmitting || authLoading}
-                  className={`w-full bg-white/10 border border-white/20 hover:border-white/30 rounded-xl pl-12 pr-4 py-4 text-white placeholder-gray-400 text-base focus:outline-none focus:border-hot-pink/60 focus:bg-white/15 focus:ring-2 focus:ring-hot-pink/20 transition duration-300 backdrop-blur-sm ${
+                  className={`w-full bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] hover:border-white/30 rounded-[var(--ds-radius-md)] pl-12 pr-4 py-4 text-white placeholder-gray-400 text-base focus:outline-none focus:border-hot-pink/60 focus:bg-white/15 focus:ring-2 focus:ring-hot-pink/20 transition duration-300 backdrop-blur-sm ${
                     errors.password ? 'border-red-500/50 focus:border-red-500/60' : ''
                   } disabled:opacity-50 disabled:cursor-not-allowed`}
                 />
@@ -249,7 +249,7 @@ export default function Login() {
               whileTap={{ scale: 0.98 }}
               type="submit"
               disabled={isSubmitting || authLoading}
-              className="w-full bg-gradient-to-r from-pink-600 via-pink-700 to-pink-800 hover:from-pink-700 hover:via-pink-800 hover:to-pink-800 text-white font-bold py-4 rounded-xl transition duration-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-pink-500/30 border border-pink-500/50"
+              className="ds-btn ds-btn--primary w-full py-4 text-base"
             >
               {isSubmitting || authLoading ? (
                 <>
