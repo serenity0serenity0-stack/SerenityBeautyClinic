@@ -684,7 +684,7 @@ export const Bookings: React.FC = () => {
                 </h2>
                 <button
                   onClick={() => setShowModal(false)}
-                  className="p-2 hover:bg-[var(--ds-surface-raised)] rounded transition"
+                  className="p-2 hover:bg-[var(--ds-surface-raised)] rounded-[var(--ds-radius-sm)] transition"
                   aria-label={t('common.close')}
                 >
                   <X size={20} className="text-gray-400" />
@@ -860,7 +860,7 @@ export const Bookings: React.FC = () => {
                             }
                           }}
                           whileHover={slot.available && !slot.hasCompletedBooking ? { scale: 1.05 } : {}}
-                          className={`py-2 px-1 rounded text-xs font-semibold text-center transition ${
+                          className={`py-2 px-1 rounded-[var(--ds-radius-sm)] text-xs font-semibold text-center transition ${
                             slot.hasCompletedBooking
                               ? 'bg-green-500/40 text-green-300 border border-green-500/70 font-bold'
                               : slot.available
@@ -1013,7 +1013,7 @@ export const Bookings: React.FC = () => {
                 <h2 className="ds-section-title">⏰ {t('bookings.working_hours')}</h2>
                 <button
                   onClick={() => setShowWorkingHoursModal(false)}
-                  className="p-2 hover:bg-[var(--ds-surface-raised)] rounded transition"
+                  className="p-2 hover:bg-[var(--ds-surface-raised)] rounded-[var(--ds-radius-sm)] transition"
                   aria-label={t('common.close')}
                 >
                   <X size={20} className="text-gray-400" />
