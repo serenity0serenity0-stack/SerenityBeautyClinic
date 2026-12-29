@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { useAuth } from '@/hooks/useAuth'
 import { firstAllowedPage } from '@/lib/permissions'
 import { motion } from 'framer-motion'
-import { Mail, Lock, LogIn, Loader2 } from 'lucide-react'
+import { Mail, Lock, LogIn, Loader2, Globe } from 'lucide-react'
 import logo from '../assets/serenity-logo.png'
 
 // Validation schema
@@ -31,6 +31,16 @@ export default function Login() {
   const { signIn, loading: authLoading, error: authError, role, permissions, logoutReason } = useAuth()
   const { t, i18n } = useTranslation()
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // The language switch only existed after sign-in, so someone who reads
+  // English had to log in blind. Same effect as the header toggle.
+  const switchLanguage = () => {
+    const next = i18n.language === 'ar' ? 'en' : 'ar'
+    i18n.changeLanguage(next)
+    localStorage.setItem('language', next)
+    document.documentElement.lang = next
+    document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr'
+  }
 
   const {
     register,
@@ -95,6 +105,15 @@ export default function Login() {
         transition={{ duration: 0.6, ease: 'easeOut' }}
         className="relative w-full max-w-md"
       >
+      <button
+        type="button"
+        onClick={switchLanguage}
+        aria-label={i18n.language === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
+        className="absolute -top-12 end-0 inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs text-white/80 transition hover:bg-white/20"
+      >
+        <Globe size={14} aria-hidden="true" />
+        {i18n.language === 'ar' ? 'English' : 'العربية'}
+      </button>
         <div className="backdrop-blur-2xl bg-gradient-to-br from-white/15 via-white/5 to-white/10 border border-white/20 rounded-3xl p-12 shadow-2xl">
           {/* Header with Beauty Icon */}
           <div className="text-center mb-10">

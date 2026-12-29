@@ -138,7 +138,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-blue-200 text-sm font-medium">
-                {t('queueAhead') || 'أمامك في الدور'}
+                {t('bookings:queueAhead') || 'أمامك في الدور'}
               </span>
               <Users className="w-4 h-4 text-blue-200" />
             </div>
@@ -152,8 +152,8 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
             </motion.div>
             <p className="text-blue-200 text-xs mt-1">
               {queueInfo.peopleAhead === 0
-                ? t('yourTurn') || 'دورك الآن'
-                : `${queueInfo.peopleAhead} ${t('person') || 'شخص'}`}
+                ? t('bookings:yourTurn') || 'دورك الآن'
+                : `${queueInfo.peopleAhead} ${t('bookings:person') || 'شخص'}`}
             </p>
           </motion.div>
 
@@ -164,7 +164,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-amber-200 text-sm font-medium">
-                {t('expectedWait') || 'الانتظار المتوقع'}
+                {t('bookings:expectedWait') || 'الانتظار المتوقع'}
               </span>
               <Clock className="w-4 h-4 text-amber-200" />
             </div>
@@ -177,7 +177,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
               {queueInfo.waitingMinutes}
             </motion.div>
             <p className="text-amber-200 text-xs mt-1">
-              {t('minute') || 'دقيقة'}
+              {t('bookings:minute') || 'دقيقة'}
             </p>
           </motion.div>
 
@@ -188,7 +188,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-green-200 text-sm font-medium">
-                {t('expectedTime') || 'الوقت المتوقع'}
+                {t('bookings:expectedTime') || 'الوقت المتوقع'}
               </span>
               <Zap className="w-4 h-4 text-green-200" />
             </div>
@@ -201,7 +201,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
               {queueInfo.estimatedTime}
             </motion.div>
             <p className="text-green-200 text-xs mt-1">
-              {t('completionTime') || 'وقت الانتهاء'}
+              {t('bookings:completionTime') || 'وقت الانتهاء'}
             </p>
           </motion.div>
         </div>
@@ -211,7 +211,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
           <div className="flex items-center gap-2 text-slate-400">
             <Clock className="w-4 h-4" />
             <span className="text-sm">
-              {t('currentTime') || 'الوقت الحالي'}:
+              {t('bookings:currentTime') || 'الوقت الحالي'}:
             </span>
           </div>
           <motion.div
@@ -239,7 +239,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
             >
               <AlertCircle className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
               <div className="text-sm text-blue-200">
-                {t('queueMessage') ||
+                {t('bookings:queueMessage') ||
                   `هناك ${queueInfo.peopleAhead} أشخاص أمامك. الوقت المتوقع للانتظار حوالي ${queueInfo.waitingMinutes} دقيقة.`}
               </div>
             </motion.div>
@@ -253,7 +253,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
             >
               <Zap className="w-5 h-5 text-green-400 flex-shrink-0 mt-0.5" />
               <div className="text-sm text-green-200">
-                {t('noQueue') || 'لا يوجد انتظار حالياً. دورك الآن!'}
+                {t('bookings:noQueue') || 'لا يوجد انتظار حالياً. دورك الآن!'}
               </div>
             </motion.div>
           )}
@@ -266,7 +266,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
           whileHover={{ scale: 1.02 }}
           className="bg-slate-800 border border-slate-700 rounded-lg p-3 text-center"
         >
-          <div className="text-xs text-slate-400 mb-1">{t('queue') || 'الدور'}</div>
+          <div className="text-xs text-slate-400 mb-1">{t('bookings:queue') || 'الدور'}</div>
           <div className="text-2xl font-bold text-blue-400">
             #{queueInfo.peopleAhead}
           </div>
@@ -277,7 +277,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
           className="bg-slate-800 border border-slate-700 rounded-lg p-3 text-center"
         >
           <div className="text-xs text-slate-400 mb-1">
-            {t('wait') || 'انتظار'}
+            {t('bookings:wait') || 'انتظار'}
           </div>
           <div className="text-2xl font-bold text-amber-400">
             {queueInfo.waitingMinutes}m
@@ -289,7 +289,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
           className="bg-slate-800 border border-slate-700 rounded-lg p-3 text-center"
         >
           <div className="text-xs text-slate-400 mb-1">
-            {t('now') || 'الآن'}
+            {t('bookings:now') || 'الآن'}
           </div>
           <div className="text-lg font-bold text-green-400 font-mono">
             {currentTime.toLocaleTimeString('ar-EG', {
@@ -304,7 +304,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
           className="bg-slate-800 border border-slate-700 rounded-lg p-3 text-center"
         >
           <div className="text-xs text-slate-400 mb-1">
-            {t('ready') || 'جاهز'}
+            {t('bookings:ready') || 'جاهز'}
           </div>
           <div className="text-lg font-bold text-green-400 font-mono">
             {queueInfo.estimatedTime}
