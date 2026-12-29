@@ -137,13 +137,13 @@
     "qty": "الكمية",
     "service_status": "حالة الخدمة",
     "done_now": "تتم الآن",
-    "later_credit": "لاحقاً للرصيد",
+    "later_credit": "تنفيذ لاحقاً (رصيد)",
     "later_hint": "ستُحفظ الفاتورة غير مكتملة ويمكنك اعتمادها كمكتملة من صفحة العميل عند تنفيذ الخدمة",
-    "on_account": "على الحساب",
-    "on_account_hint": "الفاتورة تتحسب على حساب العميل، والفلوس تتُحصَّل بعدين.",
+    "on_account": "على رصيد العميل",
+    "on_account_hint": "الفاتورة تتحسب على رصيد العميل، والفلوس تتُحصَّل بعدين.",
     "on_account_need_client": "اختر عميل أولاً — من غير عميل مفيش حد يبقى عليه الحساب.",
     "on_account_unavailable": "المستحقات لسه مش مُفعّلة في قاعدة البيانات، فالبيعة دي تتحصّل الآن فقط.",
-    "on_account_note": "فاتورة على الحساب",
+    "on_account_note": "مضاف على رصيد العميل",
     "service_fallback": "خدمة",
     "toast_added": "تم اضافة الخدمة",
     "toast_choose_client": "اختر العميل أولاً",
@@ -758,7 +758,12 @@
     "wait_value_two": "دقيقتين",
     "wait_value_few": "{{count}} دقائق",
     "wait_value_many": "{{count}} دقيقة",
-    "wait_value_other": "{{count}} دقيقة"
+    "wait_value_other": "{{count}} دقيقة",
+    "filters": "الفلاتر",
+    "empty_today": "لا توجد حجوزات اليوم",
+    "empty_upcoming": "لا توجد حجوزات قادمة في الـ{{days}} يوماً القادمة",
+    "empty_previous": "لا توجد حجوزات سابقة",
+    "empty_filtered": "لا توجد حجوزات مطابقة للفلاتر دي"
   },
   "portal": {
     "nav": {

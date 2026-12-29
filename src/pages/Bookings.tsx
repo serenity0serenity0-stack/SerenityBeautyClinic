@@ -2,7 +2,7 @@ import React, { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBookings, translateBookingError } from '../db/hooks/useBookings'
 import { useClients } from '../db/hooks/useClients'
-import { useGroupedBookings } from '../hooks/useGroupedBookings'
+import { useGroupedBookings, UPCOMING_HORIZON_DAYS } from '../hooks/useGroupedBookings'
 import { useBarbers } from '../db/hooks/useBarbers'
 import { useSettings } from '../db/hooks/useSettings'
 import { useWaitingList } from '../db/hooks/useWaitingList'
@@ -20,7 +20,7 @@ import {
 } from '../utils/bookingAvailability'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BookingDayGroup } from '../components/bookings/BookingDayGroup'
-import { BookingsToolbar } from '../components/bookings/BookingsToolbar'
+import { BookingsToolbar, type ActiveFilter } from '../components/bookings/BookingsToolbar'
 import { DateJumpStrip } from '../components/bookings/DateJumpStrip'
 import {
   Clock,
@@ -66,7 +66,7 @@ const timeToMinutes = (iso: string) => {
 
 export const Bookings: React.FC = () => {
   const { t, i18n } = useTranslation()
-  const { loading, bookings, getTodayBookings, getUpcomingBookings, getPreviousBookings, addBooking, updateBooking, deleteBooking } = useBookings()
+  const { loading, bookings, addBooking, updateBooking, deleteBooking } = useBookings()
   const { searchClients } = useClients()
   const { barbers } = useBarbers()
   const { settings, updateSetting } = useSettings()
@@ -111,10 +111,7 @@ export const Bookings: React.FC = () => {
     duration: 30,
   })
 
-  // Memoized derived data — computed once per bookings change, not on every render
-  const todayBookings = getTodayBookings()
-  const upcomingBookings = getUpcomingBookings()
-  const previousBookings = getPreviousBookings()
+  // Tab rules live in useGroupedBookings so the counts and the list cannot disagree.
 
   /**
    * Compute available/blocked time slots for a date + doctor.
@@ -506,18 +503,26 @@ export const Bookings: React.FC = () => {
     // Available slots recompute automatically when bookings refresh
   }
 
-  const currentBookings =
-    tab === 'today'
-      ? todayBookings
-      : tab === 'upcoming'
-      ? upcomingBookings
-      : previousBookings
+  const clearAllFilters = () => {
+    setSearch('')
+    setStatusFilter('all')
+    setStaffFilter('all')
+    setServiceFilter('all')
+    setSelectedDate(null)
+  }
+
+  const activeFilters: ActiveFilter[] = []
+  if (search.trim()) activeFilters.push({ key: 'search', label: `"${search.trim()}"`, onClear: () => setSearch('') })
+  if (statusFilter !== 'all') activeFilters.push({ key: 'status', label: t(`bookings.status.${statusFilter}`, { defaultValue: statusFilter }), onClear: () => setStatusFilter('all') })
+  if (staffFilter !== 'all') activeFilters.push({ key: 'staff', label: staffFilter, onClear: () => setStaffFilter('all') })
+  if (serviceFilter !== 'all') activeFilters.push({ key: 'service', label: serviceFilter, onClear: () => setServiceFilter('all') })
+  if (selectedDate) activeFilters.push({ key: 'day', label: selectedDate, onClear: () => setSelectedDate(null) })
 
   const statusOptions = Array.from(new Set((bookings || []).map((b: any) => b.status).filter(Boolean)))
   const staffOptions = Array.from(new Set((bookings || []).map((b: any) => b.barber_name || b.barber_id).filter(Boolean)))
   const serviceOptions = Array.from(new Set((bookings || []).map((b: any) => b.service_type || b.service_name).filter(Boolean)))
 
-  const grouped = useGroupedBookings(currentBookings, tab, search, statusFilter, staffFilter, serviceFilter, selectedDate)
+  const grouped = useGroupedBookings(bookings, tab, search, statusFilter, staffFilter, serviceFilter, selectedDate)
   const days = sortOrder === 'desc' ? [...grouped.days].reverse() : grouped.days
 
   React.useEffect(() => {
@@ -582,7 +587,7 @@ export const Bookings: React.FC = () => {
             onClick={() => { setTab(tabKey); setSelectedDate(null) }}
             className={`px-4 py-2 rounded-[var(--ds-radius-sm)] font-semibold text-sm transition ${tab === tabKey ? 'bg-gradient-to-r from-pink-600 to-pink-700 text-white' : 'bg-[var(--ds-surface-raised)] text-gray-300 hover:bg-[var(--ds-surface-raised)]'}`}
           >
-            {tabKey === 'today' ? t('bookings.auto_15') : tabKey === 'upcoming' ? t('bookings.auto_16') : t('bookings.auto_17')} ({tabKey === 'today' ? todayBookings.length : tabKey === 'upcoming' ? upcomingBookings.length : previousBookings.length})
+            {tabKey === 'today' ? t('bookings.auto_15') : tabKey === 'upcoming' ? t('bookings.auto_16') : t('bookings.auto_17')} ({grouped.counts[tabKey]})
           </button>
         ))}
       </div>
@@ -607,6 +612,8 @@ export const Bookings: React.FC = () => {
         totalCount={grouped.totalCount}
         dayCount={days.length}
         statusCounts={grouped.statusCounts}
+        activeFilters={activeFilters}
+        onClearAll={clearAllFilters}
       />
 
       <DateJumpStrip
@@ -627,13 +634,23 @@ export const Bookings: React.FC = () => {
       ) : days.length === 0 ? (
         <div className="text-center py-12 text-gray-400">
           <AlertCircle className="mx-auto mb-4 text-pink-400/50" size={40} />
-          <p>{t('bookings.no_bookings')}</p>
+          <p>
+            {activeFilters.length > 0
+              ? t('bookings.empty_filtered')
+              : tab === 'today'
+              ? t('bookings.empty_today')
+              : tab === 'upcoming'
+              ? t('bookings.empty_upcoming', { days: UPCOMING_HORIZON_DAYS })
+              : t('bookings.empty_previous')}
+          </p>
+          {activeFilters.length > 0 && (
           <button
-            onClick={() => { setSearch(''); setStatusFilter('all'); setStaffFilter('all'); setServiceFilter('all'); setSelectedDate(null) }}
+            onClick={clearAllFilters}
             className="mt-4 px-4 py-2 bg-[var(--ds-surface-raised)] text-white rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm hover:bg-[var(--ds-surface-raised)]"
           >
             {t('bookings.clear_filters')}
           </button>
+          )}
         </div>
       ) : (
         days.map((day) => (

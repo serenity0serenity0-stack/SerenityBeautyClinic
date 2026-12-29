@@ -149,13 +149,13 @@
     "qty": "Qty",
     "service_status": "Service status",
     "done_now": "Done now",
-    "later_credit": "Later, on account",
+    "later_credit": "Deliver later (credit)",
     "later_hint": "The invoice is saved as not completed. You can mark it completed from the client page when the service is delivered.",
-    "on_account": "On account",
-    "on_account_hint": "The invoice is recorded on the client’s account; the money is collected later.",
+    "on_account": "Add to client balance",
+    "on_account_hint": "The invoice goes on the client’s balance and the money is collected later.",
     "on_account_need_client": "Choose a client first — with no client there is nobody to owe it.",
     "on_account_unavailable": "Money owed is not set up in the database yet, so this sale can only be paid now.",
-    "on_account_note": "Invoice on account",
+    "on_account_note": "Charged to client balance",
     "service_fallback": "Service",
     "toast_added": "Service added",
     "toast_choose_client": "Choose the client first",
@@ -767,7 +767,12 @@
     "queue_ahead": "{{count}} ahead of you. Estimated wait about {{minutes}} minutes.",
     "wait_value_zero": "0 minutes",
     "wait_value_one": "{{count}} minute",
-    "wait_value_other": "{{count}} minutes"
+    "wait_value_other": "{{count}} minutes",
+    "filters": "Filters",
+    "empty_today": "Nothing booked for today",
+    "empty_upcoming": "No upcoming bookings in the next {{days}} days",
+    "empty_previous": "No past bookings",
+    "empty_filtered": "No bookings match these filters"
   },
   "portal": {
     "nav": {

@@ -12,6 +12,7 @@ import {
 import toast from 'react-hot-toast'
 import { appEmitter } from '../../utils/eventEmitter'
 import { tr } from '../../utils/tr'
+import { isUpcomingBooking } from '../../hooks/useGroupedBookings'
 
 const BOOKING_COLUMNS =
   'id, client_id, client_name, client_phone, barber_id, barber_name, service_type, booking_time, booking_date, duration, queue_number, status, notes, created_at, clinic_id'
@@ -35,13 +36,6 @@ export const translateBookingError = (message?: string): string => {
   if (/duration/i.test(message)) return 'مدة الخدمة غير صالحة (5 دقائق على الأقل)'
   if (/constraint/i.test(message)) return 'خطأ في البيانات — الرجاء التحقق من الحقول'
   return message
-}
-
-/** Add N days to today and return YYYY-MM-DD (Cairo TZ). */
-function plusDays(n: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() + n)
-  return d.toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
 }
 
 export const useBookings = (opts?: { dateFrom?: string; dateTo?: string }) => {
@@ -216,17 +210,13 @@ export const useBookings = (opts?: { dateFrom?: string; dateTo?: string }) => {
       .map((b) => ({ ...b, queueInfo: getQueueInfo(b.queue_number, b.booking_time) }))
   }, [bookings, getQueueInfo])
 
+  // "Upcoming" = still to come: cancelled and completed are out, and the tab looks
+  // 30 days ahead instead of a full year. Shared rule with the Bookings page.
   const upcomingBookings = useMemo(() => {
     const today = getEgyptDateString()
     const nowMinutes = timeToMinutes(getEgyptTimeString())
-    const limit = plusDays(365)
     return bookings
-      .filter((b) => {
-        const d = bookingDateOf(b.booking_time)
-        if (d < today || d > limit) return false
-        if (d === today && bookingMinutesOf(b.booking_time) < nowMinutes && b.status !== 'cancelled') return false
-        return true
-      })
+      .filter((b) => isUpcomingBooking(b, today, nowMinutes))
       .sort((a, b) => a.booking_time.localeCompare(b.booking_time))
   }, [bookings])
 

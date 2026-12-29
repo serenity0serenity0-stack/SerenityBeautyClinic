@@ -34,7 +34,7 @@ export const DateJumpStrip: React.FC<DateJumpStripProps> = ({ days, selectedDate
       {days.map((d) => {
         const label = (() => {
           try {
-            return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', { month: 'short', day: 'numeric' }).format(new Date(d.date + 'T12:00:00'))
+            return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { month: 'short', day: 'numeric' }).format(new Date(d.date + 'T12:00:00'))
           } catch {
             return d.date
           }

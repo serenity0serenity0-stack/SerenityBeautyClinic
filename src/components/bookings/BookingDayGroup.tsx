@@ -1,6 +1,7 @@
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
+import { getEgyptDateString } from '../../utils/egyptTime'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { BookingRow } from './BookingRow'
 import { BookingDetailsPanel } from './BookingDetailsPanel'
@@ -22,7 +23,7 @@ export interface BookingDayGroupProps {
 const formatDayLabel = (dateStr: string, lang: 'ar' | 'en'): string => {
   try {
     const d = new Date(dateStr + 'T12:00:00')
-    return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', {
+    return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', {
       weekday: 'long',
       year: 'numeric',
       month: 'long',
@@ -35,13 +36,15 @@ const formatDayLabel = (dateStr: string, lang: 'ar' | 'en'): string => {
 
 const relativeLabel = (dateStr: string, lang: 'ar' | 'en'): string => {
   try {
-    const today = new Date()
-    const d = new Date(dateStr + 'T12:00:00')
-    const diffDays = Math.round((d.getTime() - new Date(today.toDateString()).getTime()) / 86400000)
+    // Compare calendar days in Cairo, never the device's own date.
+    const today = getEgyptDateString()
+    const diffDays = Math.round(
+      (Date.parse(dateStr + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 86400000
+    )
     if (diffDays === 0) return lang === 'ar' ? 'اليوم' : 'Today'
     if (diffDays === 1) return lang === 'ar' ? 'غداً' : 'Tomorrow'
     if (diffDays === -1) return lang === 'ar' ? 'أمس' : 'Yesterday'
-    const rtf = new Intl.RelativeTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', { numeric: 'auto' })
+    const rtf = new Intl.RelativeTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { numeric: 'auto' })
     return rtf.format(diffDays, 'day')
   } catch {
     return ''

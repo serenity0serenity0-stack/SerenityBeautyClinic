@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { getEgyptDateString } from '../../utils/egyptTime'
+import { bookingDateOf } from '../../utils/bookingAvailability'
 import { Clock, User, FileText, CheckCircle2, XCircle, Edit2, Trash2, Phone } from 'lucide-react'
 
 // Status transition config (style/logic, not business data). Unknown statuses → no action.
@@ -19,11 +21,15 @@ export interface BookingDetailsPanelProps {
 }
 
 export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ booking, onConfirm, onEdit, onCancel, onDelete }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   if (!booking) return null
+
+  // A past appointment can only be viewed or deleted: the database refuses edits to
+  // appointments in the past, so Confirm / Edit / Cancel could only fail.
+  const isPast = bookingDateOf(booking.booking_time) < getEgyptDateString()
 
   const timeStr = booking.booking_time ? booking.booking_time.split('T')[1]?.substring(0, 5) : ''
   const duration = booking.duration || 0
@@ -72,7 +78,7 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
           <div className="flex items-center gap-2">
             <FileText size={14} className="text-gray-400" />
             <span className="text-gray-400">{t('bookings.created', 'Created')}:</span>
-            <span className="text-white text-xs">{new Date(createdAt).toLocaleString('ar-EG')}</span>
+            <span className="text-white text-xs">{new Date(createdAt).toLocaleString(i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB')}</span>
           </div>
         )}
         {source && (
@@ -106,7 +112,7 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
       )}
 
       <div className="flex flex-wrap gap-2 pt-3 border-t border-white/10">
-        {nextStatus && onConfirm && (
+        {!isPast && nextStatus && onConfirm && (
           <button
             onClick={(e) => { e.stopPropagation(); onConfirm(booking.id) }}
             className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-500/20 text-green-300 border border-green-500/30 text-xs"
@@ -114,7 +120,7 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
             <CheckCircle2 size={14} /> {t(`bookings.status.${nextStatus}`, nextStatus)}
           </button>
         )}
-        {onEdit && (
+        {!isPast && onEdit && (
           <button
             onClick={(e) => { e.stopPropagation(); onEdit(booking) }}
             className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs"
@@ -131,7 +137,7 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
             <Phone size={14} /> {t('bookings.call', 'Call')}
           </a>
         )}
-        {booking.status !== 'cancelled' && onCancel && (
+        {!isPast && booking.status !== 'cancelled' && onCancel && (
           <>
             {!confirmCancel ? (
               <button
