@@ -21,7 +21,8 @@ interface QueueStatusProps {
 }
 
 export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const clockLocale = i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB'
   const { bookings: hookBookings } = useBookings()
   const bookings = propBookings || hookBookings
   const [currentTime, setCurrentTime] = useState(() => new Date())
@@ -57,13 +58,13 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
       return {
         peopleAhead: 0,
         waitingMinutes: 0,
-        currentTime: currentTime.toLocaleTimeString('en-US', {
+        currentTime: currentTime.toLocaleTimeString(clockLocale, {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
           hour12: true,
         }),
-        estimatedTime: currentTime.toLocaleTimeString('en-US', {
+        estimatedTime: currentTime.toLocaleTimeString(clockLocale, {
           hour: '2-digit',
           minute: '2-digit',
           hour12: true,
@@ -105,13 +106,13 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
     return {
       peopleAhead,
       waitingMinutes: Math.max(0, totalWaitMinutes),
-      currentTime: currentTime.toLocaleTimeString('en-US', {
+      currentTime: currentTime.toLocaleTimeString(clockLocale, {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
         hour12: true,
       }),
-      estimatedTime: finalEstimatedTime.toLocaleTimeString('en-US', {
+      estimatedTime: finalEstimatedTime.toLocaleTimeString(clockLocale, {
         hour: '2-digit',
         minute: '2-digit',
         hour12: true,
@@ -177,7 +178,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
               {queueInfo.waitingMinutes}
             </motion.div>
             <p className="text-amber-200 text-xs mt-1">
-              {t('bookings.minute') || 'دقيقة'}
+              {t('bookings.minute', { count: queueInfo.waitingMinutes })}
             </p>
           </motion.div>
 
@@ -220,7 +221,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
             animate={{ opacity: 1 }}
             className="text-lg font-mono font-bold text-white"
           >
-            {currentTime.toLocaleTimeString('en-US', {
+            {currentTime.toLocaleTimeString(clockLocale, {
               hour: '2-digit',
               minute: '2-digit',
               second: '2-digit',
@@ -292,9 +293,10 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
             {t('bookings.now') || 'الآن'}
           </div>
           <div className="text-lg font-bold text-green-400 font-mono">
-            {currentTime.toLocaleTimeString('ar-EG', {
+            {currentTime.toLocaleTimeString(clockLocale, {
               hour: '2-digit',
               minute: '2-digit',
+              hour12: true,
             })}
           </div>
         </motion.div>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useBookings } from './useBookings'
 import { getEgyptDateString, getEgyptTimeString } from '../../utils/egyptTime'
 import {
@@ -26,6 +27,9 @@ export interface QueueInfo {
  * the whole dataset every second. All times are compared in Cairo wall clock.
  */
 export const useQueueStatus = (externalBookings?: Booking[]) => {
+  const { i18n } = useTranslation()
+  // One rule for clock digits: the app language decides the words, Latin digits always.
+  const clockLocale = i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB'
   const { bookings: hookBookings } = useBookings()
   const bookings = externalBookings || hookBookings
 
@@ -62,12 +66,12 @@ export const useQueueStatus = (externalBookings?: Booking[]) => {
       return {
         peopleAhead: 0,
         waitingMinutes: 0,
-        currentTime: currentTime.toLocaleTimeString('ar-EG', {
+        currentTime: currentTime.toLocaleTimeString(clockLocale, {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
         }),
-        estimatedTime: currentTime.toLocaleTimeString('ar-EG', {
+        estimatedTime: currentTime.toLocaleTimeString(clockLocale, {
           hour: '2-digit',
           minute: '2-digit',
         }),
@@ -132,12 +136,12 @@ export const useQueueStatus = (externalBookings?: Booking[]) => {
     return {
       peopleAhead,
       waitingMinutes: Math.max(0, totalWaitMinutes),
-      currentTime: currentTime.toLocaleTimeString('ar-EG', {
+      currentTime: currentTime.toLocaleTimeString(clockLocale, {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
       }),
-      estimatedTime: finalEstimatedTime.toLocaleTimeString('ar-EG', {
+      estimatedTime: finalEstimatedTime.toLocaleTimeString(clockLocale, {
         hour: '2-digit',
         minute: '2-digit',
       }),

@@ -632,7 +632,7 @@ export const POS: React.FC = () => {
                                   ) : null}
                                   {variants.length > 0 && (
                                     <span className="text-[10px] text-pink-400">
-                                      📦 {t('pos.options_available', { value: variants.length })}
+                                      📦 {t('pos.options_available', { count: variants.length })}
                                     </span>
                                   )}
                                   {bal && bal.remaining > 0 && (
@@ -746,7 +746,7 @@ export const POS: React.FC = () => {
           <div className="flex items-center justify-between sticky top-0 fade-top -mx-4 md:-mx-6 px-4 md:px-6 py-2">
             <h2 className="text-lg md:text-xl font-bold text-white">🛒 {t('pos.cart')}</h2>
             <span className="text-sm font-semibold bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 px-3 py-1 rounded-full">
-              {t('pos.items', { value: cart.length })}
+              {t('pos.items', { count: cart.length })}
             </span>
           </div>
 

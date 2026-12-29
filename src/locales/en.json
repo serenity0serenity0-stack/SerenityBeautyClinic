@@ -121,13 +121,11 @@
     "unit_days": "days",
     "unit_weeks": "weeks",
     "unit_months": "months",
-    "options_available": "{{value}} options",
     "has_balance": "Balance",
     "show_options": "Show options",
     "minutes": "min",
     "expired": "expired",
     "cart": "Cart",
-    "items": "{{value}} items",
     "cart_empty": "The cart is empty",
     "qty": "Qty",
     "service_status": "Service status",
@@ -154,7 +152,11 @@
     "cat_makeup": "Makeup",
     "cat_packages": "Packages",
     "cat_pulses": "Pulses",
-    "cat_sessions": "Sessions"
+    "cat_sessions": "Sessions",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "options_available_one": "{{count}} option",
+    "options_available_other": "{{count}} options"
   },
   "clients": {
     "title": "Clients",
@@ -392,7 +394,6 @@
     "expectedWait": "Expected Wait",
     "expectedTime": "Expected Time",
     "completionTime": "Completion Time",
-    "minute": "min",
     "currentTime": "Current Time",
     "queue": "Queue",
     "wait": "Wait",
@@ -498,7 +499,9 @@
     "smart_pick_toast": "⚡ Smart pick: {{name}} is free at {{time}}",
     "hours_saved": "✅ Working hours updated: {{from}} - {{to}}",
     "delete_confirm": "Delete the booking for {{name}}? It will be cancelled permanently and cannot be undone.",
-    "hours_summary": "Hours are {{from}} to {{to}} ({{count}} working hours)"
+    "hours_summary": "Hours are {{from}} to {{to}} ({{count}} working hours)",
+    "minute_one": "minute",
+    "minute_other": "minutes"
   },
   "portal": {
     "nav": {

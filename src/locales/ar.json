@@ -111,13 +111,11 @@
     "unit_days": "يوم",
     "unit_weeks": "أسبوع",
     "unit_months": "شهر",
-    "options_available": "{{value}} خيار متاح",
     "has_balance": "لديه رصيد",
     "show_options": "عرض الخيارات",
     "minutes": "دقيقة",
     "expired": "منتهي الصلاحية",
     "cart": "السلة",
-    "items": "{{value}} صنف",
     "cart_empty": "السلة فارغة حالياً",
     "qty": "الكمية",
     "service_status": "حالة الخدمة",
@@ -144,7 +142,11 @@
     "cat_makeup": "المكياج",
     "cat_packages": "الاشتراكات والباقات",
     "cat_pulses": "نبضات (Pulses)",
-    "cat_sessions": "الجلسات"
+    "cat_sessions": "الجلسات",
+    "items_one": "{{count}} صنف",
+    "items_other": "{{count}} صنف",
+    "options_available_one": "{{count}} خيار",
+    "options_available_other": "{{count}} خيار"
   },
   "clients": {
     "title": "العملاء",
@@ -382,7 +384,6 @@
     "expectedWait": "الانتظار المتوقع",
     "expectedTime": "الوقت المتوقع",
     "completionTime": "وقت الانتهاء",
-    "minute": "دقيقة",
     "currentTime": "الوقت الحالي",
     "queue": "الدور",
     "wait": "انتظار",
@@ -488,7 +489,9 @@
     "smart_pick_toast": "⚡ اختيار ذكي: {{name}} متاح الساعة {{time}}",
     "hours_saved": "✅ تم تحديث ساعات العمل: {{from}} - {{to}}",
     "delete_confirm": "هل متأكد من حذف حجز {{name}}؟ سيتم إلغاؤه نهائياً ولا يمكن التراجع عن هذا الإجراء.",
-    "hours_summary": "الساعات من {{from}} إلى {{to}} ({{count}} ساعة عمل)"
+    "hours_summary": "الساعات من {{from}} إلى {{to}} ({{count}} ساعة عمل)",
+    "minute_one": "دقيقة",
+    "minute_other": "دقيقة"
   },
   "portal": {
     "nav": {
