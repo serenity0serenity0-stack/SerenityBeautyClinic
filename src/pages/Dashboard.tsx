@@ -245,7 +245,7 @@ export const Dashboard: React.FC = () => {
                       {tx.client_name || t('dashboard.unknown_client')}
                     </p>
                     <p className="text-xs md:text-xs text-gray-400">
-                      {tx.created_at ? getEgyptFormattedDateTime(new Date(tx.created_at)) : ''}
+                      {tx.created_at ? getEgyptFormattedDateTime(new Date(tx.created_at), i18n.language === 'ar' ? 'ar' : 'en') : ''}
                     </p>
                   </div>
                   <Badge label={`${(tx.total || 0).toFixed(2)} ج.م`} variant="gold" />

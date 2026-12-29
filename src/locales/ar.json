@@ -691,7 +691,8 @@
     "minute_two": "دقيقتين",
     "minute_few": "دقائق",
     "minute_many": "دقيقة",
-    "minute": "دقيقة"
+    "minute": "دقيقة",
+    "queue_ahead": "هناك {{count}} أشخاص أمامك. الوقت المتوقع للانتظار حوالي {{minutes}} دقيقة."
   },
   "portal": {
     "nav": {
