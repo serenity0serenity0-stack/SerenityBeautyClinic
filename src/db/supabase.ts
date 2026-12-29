@@ -160,7 +160,7 @@ export interface Transaction {
   discount?: number
   discount_type?: 'percentage' | 'fixed'
   total: number
-  payment_method?: 'cash' | 'card' | 'wallet'
+  payment_method?: 'cash' | 'card' | 'wallet' | 'on_account'
   status?: 'completed' | 'pending'
   description?: string
   /** true = مكتملة (الخدمة نُفذت / الجلسات اكتملت) ، false = غير مكتملة */

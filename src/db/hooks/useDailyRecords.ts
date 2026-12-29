@@ -84,6 +84,13 @@ export interface DailyAdjustment {
   created_by?: string | null
 }
 
+export interface DailyDuesPayment {
+  id: string
+  amount: number
+  client_id?: string | null
+  created_at?: string | null
+}
+
 export interface DailySummary {
   totalSales: number
   saleCount: number
@@ -133,6 +140,8 @@ async function fetchInvoiceLines(txIds: string[]): Promise<Record<string, DailyI
 export const useDailyRecords = () => {
   const { clinicId } = useAuth()
   const [sales, setSales] = useState<DailyTransaction[]>([])
+  // Money collected against an on-account invoice (client_dues payments).
+  const [duesPayments, setDuesPayments] = useState<DailyDuesPayment[]>([])
   const [invoices, setInvoices] = useState<DailyTransaction[]>([])
   const [payments, setPayments] = useState<DailyTransaction[]>([])
   const [visits, setVisits] = useState<DailyVisit[]>([])
@@ -212,6 +221,22 @@ export const useDailyRecords = () => {
         const adjData = (adjRes.data || []) as DailyAdjustment[]
         setAdjustments(adjData)
 
+        // ---- Dues payments (money received against a balance) --------
+        // Optional: without CLIENT_MONEY_OWED_MIGRATION.sql the table does
+        // not exist and "collected" simply equals paid invoices.
+        try {
+          const dueRes = await supabase
+            .from('client_dues')
+            .select('id, amount, client_id, created_at, kind')
+            .eq('clinic_id', clinicId)
+            .eq('kind', 'payment')
+            .gte('created_at', `${day}T00:00:00`)
+            .lte('created_at', `${day}T23:59:59`)
+          setDuesPayments(dueRes.error ? [] : ((dueRes.data || []) as DailyDuesPayment[]))
+        } catch {
+          setDuesPayments([])
+        }
+
         // ---- Client names (batch resolution for visits/adjustments) --
         const ids = new Set<string>()
         txData.forEach((t) => t.client_id && ids.add(t.client_id))
@@ -258,7 +283,7 @@ export const useDailyRecords = () => {
     [clinicId]
   )
 
-  return { sales, invoices, payments, visits, consumptions, adjustments, loading, error, fetchRecords, clientNames, deleteRecord }
+  return { sales, invoices, payments, visits, consumptions, adjustments, duesPayments, loading, error, fetchRecords, clientNames, deleteRecord }
 }
 
 /**
@@ -267,15 +292,22 @@ export const useDailyRecords = () => {
  */
 export function computeSummary(
   tx: DailyTransaction[],
-  visits: DailyVisit[]
+  visits: DailyVisit[],
+  duesPayments: DailyDuesPayment[] = []
 ): DailySummary {
   const breakdown: Record<string, number> = {}
-  let collected = 0
+  let sold = 0
+  let collectedFromInvoices = 0
   for (const t of tx) {
-    collected += t.total || 0
+    const amount = t.total || 0
+    sold += amount
     const m = t.payment_method || 'cash'
-    breakdown[m] = (breakdown[m] || 0) + (t.total || 0)
+    breakdown[m] = (breakdown[m] || 0) + amount
+    // An on-account invoice is sold, not paid: the money arrives later as a
+    // client_dues payment, which is counted below instead.
+    if (m !== 'on_account') collectedFromInvoices += amount
   }
+  const collected = collectedFromInvoices + duesPayments.reduce((sum, p) => sum + (p.amount || 0), 0)
 
   const consumptions = visits.filter((v) => v.visit_type === 'consumption')
   const services = visits.filter((v) => v.visit_type === 'service')
@@ -291,7 +323,7 @@ export function computeSummary(
   }
 
   return {
-    totalSales: collected,
+    totalSales: sold,
     saleCount: tx.length,
     totalCollected: collected,
     paymentBreakdown: breakdown,

@@ -91,5 +91,32 @@ export const useClientDues = () => {
     [clinicId, user?.id, fetchDues, queryClient],
   )
 
-  return { ledger, loading, supported, fetchDues, recordPayment }
+  const recordCharge = useCallback(
+    async ({ clientId, amount, note, transactionId }: { clientId: string; amount: number; note?: string; transactionId?: string | null }) => {
+      if (!clinicId) throw new Error('Clinic ID is required')
+      if (!Number.isFinite(amount) || amount <= 0) throw new Error('invalid_amount')
+
+      const { error } = await supabase.from('client_dues').insert({
+        clinic_id: clinicId,
+        client_id: clientId,
+        kind: 'charge',
+        amount,
+        transaction_id: transactionId || null,
+        note: note?.trim() || null,
+        created_by: user?.id || null,
+      })
+
+      if (error) {
+        if (isMissingDuesTable(error)) throw new Error('dues_not_available')
+        throw error
+      }
+
+      await fetchDues(clientId)
+      queryClient.invalidateQueries({ queryKey: ['clients', clinicId] })
+      queryClient.invalidateQueries({ queryKey: ['clients-count', clinicId] })
+    },
+    [clinicId, user?.id, fetchDues, queryClient],
+  )
+
+  return { ledger, loading, supported, fetchDues, recordPayment, recordCharge }
 }

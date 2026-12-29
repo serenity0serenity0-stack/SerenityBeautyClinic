@@ -107,7 +107,7 @@ export const DailyLogs: React.FC = () => {
     }).catch(() => {})
   }, [user])
 
-  const { sales, visits, consumptions, adjustments, loading, error, fetchRecords, clientNames, deleteRecord } =
+  const { sales, visits, consumptions, adjustments, duesPayments, loading, error, fetchRecords, clientNames, deleteRecord } =
     useDailyRecords()
 
   // Debounce search
@@ -177,7 +177,7 @@ export const DailyLogs: React.FC = () => {
     const fInvoices = fSales
     const fPayments = fSales
 
-    const summary = computeSummary(fSales, fVisits)
+    const summary = computeSummary(fSales, fVisits, duesPayments)
 
     return { fSales, fVisits, fConsumptions, fAdjustments, fInvoices, fPayments, summary }
   }, [sales, visits, consumptions, adjustments, debouncedSearch, invoiceFilter, doctorFilter, paymentFilter, clientNames])

@@ -25,7 +25,7 @@ type SortBy = 'name' | 'visits' | 'spent' | 'owed' | 'recent'
 export const Clients: React.FC = () => {
   const { t, i18n } = useTranslation()
   const { clients, loading: clientsLoading, duesSupported, totalCount, page, totalPages, setPage, addClient, updateClient, deleteClient, searchClients } = useClients()
-  const { ledger: clientDues, supported: duesTableSupported, fetchDues, recordPayment } = useClientDues()
+  const { ledger: clientDues, supported: duesTableSupported, fetchDues, recordPayment, recordCharge } = useClientDues()
   const { getTransactionsByclient_id } = useTransactions()
   const { barbers, fetchBarbers } = useBarbers()
   const { notes, fetchNotes, addNote, updateNote, deleteNote } = useCustomerNotes()
@@ -155,6 +155,28 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
         prev ? { ...prev, balance_due: Math.max(0, (prev.balance_due || 0) - amount) } : prev,
       )
       toast.success(t('clients.payment_saved'))
+    } catch (err: any) {
+      toast.error(err?.message === 'dues_not_available' ? t('clients.owed_unavailable') : err?.message)
+    } finally {
+      setSavingPayment(false)
+    }
+  }
+
+  const handleAddCharge = async () => {
+    const amount = parseFloat(dueAmount)
+    if (!selectedClientForDetail?.id || !Number.isFinite(amount) || amount <= 0) {
+      toast.error(t('clients.err_amount'))
+      return
+    }
+    setSavingPayment(true)
+    try {
+      await recordCharge({ clientId: selectedClientForDetail.id, amount, note: dueNote })
+      setDueAmount('')
+      setDueNote('')
+      setSelectedClientForDetail((prev: any) =>
+        prev ? { ...prev, balance_due: (prev.balance_due || 0) + amount } : prev,
+      )
+      toast.success(t('clients.charge_saved'))
     } catch (err: any) {
       toast.error(err?.message === 'dues_not_available' ? t('clients.owed_unavailable') : err?.message)
     } finally {
@@ -913,6 +935,13 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                     className="px-4 py-2 bg-green-600/80 hover:bg-green-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-[var(--ds-radius-sm)] transition"
                   >
                     {t('clients.record_payment')}
+                  </button>
+                  <button
+                    onClick={handleAddCharge}
+                    disabled={savingPayment || !(parseFloat(dueAmount) > 0)}
+                    className="px-4 py-2 bg-red-600/70 hover:bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-[var(--ds-radius-sm)] transition"
+                  >
+                    {t('clients.add_charge')}
                   </button>
                 </div>
               ) : (

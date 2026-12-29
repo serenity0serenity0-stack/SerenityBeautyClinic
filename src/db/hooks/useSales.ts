@@ -25,7 +25,7 @@ export const useSales = () => {
       items: SaleLine[]
       discount?: number
       discount_type?: 'percentage' | 'fixed'
-      payment_method?: 'cash' | 'card' | 'wallet'
+      payment_method?: 'cash' | 'card' | 'wallet' | 'on_account'
       barber_id?: string | null
       notes?: string
       /** true => الخدمة تتم الآن (الفاتورة مكتملة). false => ستُنفذ لاحقاً/للرصيد (غير مكتملة). */

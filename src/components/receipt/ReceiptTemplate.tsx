@@ -35,6 +35,7 @@ const paymentMethodMap: Record<string, string> = {
   cash: 'receipt.cash',
   card: 'receipt.card',
   wallet: 'receipt.wallet',
+  on_account: 'receipt.on_account',
 }
 
 const formatMoney = (amount: number, language: string): string =>

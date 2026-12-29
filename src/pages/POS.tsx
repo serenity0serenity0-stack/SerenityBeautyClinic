@@ -12,6 +12,7 @@ import { useServiceVariants } from '../db/hooks/useServiceVariants'
 import { useBarbers } from '../db/hooks/useBarbers'
 import { useSales } from '../db/hooks/useSales'
 import { useBalanceData } from '../db/hooks/useBalanceData'
+import { useClientDues } from '../db/hooks/useClientDues'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../db/supabase'
@@ -151,6 +152,15 @@ export const POS: React.FC = () => {
   const [showClientSearch, setShowClientSearch] = useState(false)
   const [isCheckingOut, setIsCheckingOut] = useState(false)
   const checkoutLockRef = useRef(false)
+  const { supported: duesSupported, fetchDues, recordCharge } = useClientDues()
+
+  // The on-account action needs the money-owed table; probe it for the client
+  // that is selected so the button can say why it is unavailable.
+  useEffect(() => {
+    if (selectedClient?.id) fetchDues(selectedClient.id)
+  }, [selectedClient?.id, fetchDues])
+
+
   const [completedTransaction, setCompletedTransaction] = useState<CompletedTransaction | null>(null)
   const [showReceipt, setShowReceipt] = useState(false)
   const [selectedBarber, setSelectedBarber] = useState<any>(null)
@@ -322,7 +332,7 @@ export const POS: React.FC = () => {
   const subtotal = cart.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)
   const total = subtotal
 
-  const handleCompleteSale = async () => {
+  const runSale = async (method: 'cash' | 'card' | 'wallet' | 'on_account') => {
     if (checkoutLockRef.current) return
     checkoutLockRef.current = true
     setIsCheckingOut(true)
@@ -364,7 +374,7 @@ export const POS: React.FC = () => {
           quantity: i.quantity,
           variant_id: i.variant_id,
         })),
-        payment_method: payment_method as 'cash' | 'card' | 'wallet',
+        payment_method: method,
         barber_id: selectedBarber?.id || null,
         notes: '',
         markDone: markDoneNow,
@@ -374,6 +384,25 @@ export const POS: React.FC = () => {
 
       const transactionId = result.transaction_id
       const invoiceNo = result.invoice_no
+
+      // Sold on account: the invoice exists, the money does not. One ledger
+      // row points at it so the client's balance and the invoice agree.
+      if (method === 'on_account' && selectedClient.id) {
+        try {
+          await recordCharge({
+            clientId: selectedClient.id,
+            amount: total,
+            note: t('pos.on_account_note'),
+            transactionId,
+          })
+        } catch (chargeErr: any) {
+          toast.error(
+            chargeErr?.message === 'dues_not_available'
+              ? t('pos.on_account_unavailable')
+              : chargeErr?.message || t('pos.toast_error'),
+          )
+        }
+      }
 
       // Update client (optimistic; server-side RPC also updates totals)
       if (selectedClient.id && clinicId) {
@@ -411,7 +440,7 @@ export const POS: React.FC = () => {
         discount: 0,
         discount_type: 'fixed',
         total,
-        payment_method,
+        payment_method: method,
       })
       setShowReceipt(true)
       toast.success(`✅ ${t('pos.toast_sale_ok')}`)
@@ -431,6 +460,9 @@ export const POS: React.FC = () => {
       checkoutLockRef.current = false
     }
   }
+
+  const handleCompleteSale = () => runSale(payment_method as 'cash' | 'card' | 'wallet')
+  const handleOnAccountSale = () => runSale('on_account')
 
   const handlePrint = () => {
     if (printInProgress.current) return
@@ -914,6 +946,34 @@ export const POS: React.FC = () => {
                   '✅ إتمام البيع'
                 )}
               </motion.button>
+
+              {/* On account: same sale, no money now */}
+              <motion.button
+                onClick={handleOnAccountSale}
+                disabled={
+                  isCheckingOut || !selectedClient || cart.length === 0 || duesSupported === false
+                }
+                whileHover={
+                  !isCheckingOut && selectedClient && duesSupported !== false ? { scale: 1.01 } : {}
+                }
+                className="ds-btn ds-btn--secondary w-full p-3 text-sm"
+                title={
+                  !selectedClient
+                    ? t('pos.on_account_need_client')
+                    : duesSupported === false
+                      ? t('pos.on_account_unavailable')
+                      : t('pos.on_account_hint')
+                }
+              >
+                {t('pos.on_account')}
+              </motion.button>
+              <p className="text-[11px] text-gray-400 leading-relaxed">
+                {duesSupported === false
+                  ? t('pos.on_account_unavailable')
+                  : !selectedClient
+                    ? t('pos.on_account_need_client')
+                    : t('pos.on_account_hint')}
+              </p>
             </motion.div>
           )}
         </motion.div>
