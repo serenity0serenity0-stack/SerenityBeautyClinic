@@ -288,7 +288,21 @@
     "am": "صباحاً",
     "pm": "مساءً",
     "st_pending": "قيد الانتظار",
-    "st_cancelled": "ملغاة"
+    "st_cancelled": "ملغاة",
+    "owed": "المستحق",
+    "sort_owed": "الأكثر استحقاقاً",
+    "record_payment": "تسجيل دفعة",
+    "payment_amount": "المبلغ",
+    "payment_note": "ملاحظة (اختياري)",
+    "payment_saved": "تم تسجيل الدفعة",
+    "owed_unavailable": "غير مُفعّل بعد",
+    "owed_hint": "بعد تشغيل تحديث قاعدة البيانات للمستحقات يظهر الرصيد وزر تسجيل الدفعة هنا.",
+    "due_payment": "دفعة",
+    "due_charge": "مستحق",
+    "due_write_off": "تم إسقاطه",
+    "err_amount": "أدخل المبلغ أولاً",
+    "visits_badge": "{{count}} زيارة",
+    "status_regular": "عادي"
   },
   "services": {
     "title": "الخدمات والأسعار",

@@ -300,7 +300,21 @@
     "am": "am",
     "pm": "pm",
     "st_pending": "Waiting",
-    "st_cancelled": "Cancelled"
+    "st_cancelled": "Cancelled",
+    "owed": "Owed",
+    "sort_owed": "Highest owed",
+    "record_payment": "Record payment",
+    "payment_amount": "Amount",
+    "payment_note": "Note (optional)",
+    "payment_saved": "Payment recorded",
+    "owed_unavailable": "Not set up yet",
+    "owed_hint": "Run the money-owed SQL and the balance and payment action appear here.",
+    "due_payment": "Payment",
+    "due_charge": "Charge",
+    "due_write_off": "Written off",
+    "err_amount": "Enter an amount first",
+    "visits_badge": "{{count}} visits",
+    "status_regular": "Regular"
   },
   "services": {
     "title": "Services & prices",

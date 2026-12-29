@@ -40,6 +40,8 @@ export interface Client {
   total_visits: number
   total_spent: number
   is_vip: boolean
+  /** Money the client still owes. Absent until CLIENT_MONEY_OWED_MIGRATION.sql has been run. */
+  balance_due?: number
   last_visit?: string
   clinic_id?: string
   created_at?: string

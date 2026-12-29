@@ -8,6 +8,17 @@ import toast from 'react-hot-toast'
 const CLIENT_COLUMNS =
   'id, clinic_id, name, phone, email, birthday, is_vip, total_visits, total_spent, last_visit, created_at, updated_at'
 
+// balance_due only exists after CLIENT_MONEY_OWED_MIGRATION.sql has been run.
+// We ask for it, and fall back to the base column list if Postgres says the
+// column is not there, so the page works either way.
+const CLIENT_COLUMNS_WITH_DUE = `${CLIENT_COLUMNS}, balance_due`
+
+const isMissingBalanceDue = (error: any): boolean => {
+  if (!error) return false
+  if (error.code === '42703' || error.code === 'PGRST204') return true
+  return typeof error.message === 'string' && error.message.includes('balance_due')
+}
+
 // The list view only needs the most recent clients; searching covers the rest.
 const SEARCH_LIMIT = 50
 
@@ -59,24 +70,37 @@ export const useClients = (opts?: { pageSize?: number }) => {
 
   const listQuery = useQuery({
     queryKey,
-    queryFn: async () => {
-      if (!clinicId) return []
+    queryFn: async (): Promise<{ rows: Client[]; duesSupported: boolean }> => {
+      if (!clinicId) return { rows: [], duesSupported: false }
       const from = page * pageSize
       const to = from + pageSize - 1
-      const { data, error } = await supabase
+      const first = await supabase
+        .from('clients')
+        .select(CLIENT_COLUMNS_WITH_DUE)
+        .eq('clinic_id', clinicId)
+        .order('created_at', { ascending: false })
+        .range(from, to)
+
+      if (!first.error) return { rows: (first.data || []) as Client[], duesSupported: true }
+
+      if (!isMissingBalanceDue(first.error)) throw first.error
+
+      const fallback = await supabase
         .from('clients')
         .select(CLIENT_COLUMNS)
         .eq('clinic_id', clinicId)
         .order('created_at', { ascending: false })
         .range(from, to)
-      if (error) throw error
-      return (data || []) as Client[]
+      if (fallback.error) throw fallback.error
+      return { rows: (fallback.data || []) as Client[], duesSupported: false }
     },
     enabled: !!clinicId,
     staleTime: STALE_TIME,
   })
 
-  const clients = (listQuery.data || []) as Client[]
+  const clients = listQuery.data?.rows ?? []
+  // False means the money-owed migration has not been applied yet.
+  const duesSupported = listQuery.data?.duesSupported ?? false
   const totalCount = countQuery.data ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
 
@@ -100,14 +124,23 @@ export const useClients = (opts?: { pageSize?: number }) => {
             // fall through to the ILIKE fallback below
           }
 
-          const { data, error } = await supabase
+          const attempt = await supabase
+            .from('clients')
+            .select(CLIENT_COLUMNS_WITH_DUE)
+            .eq('clinic_id', clinicId)
+            .or(`name.ilike.%${normalized}%,phone.ilike.%${normalized}%`)
+            .limit(SEARCH_LIMIT)
+          if (!attempt.error) return (attempt.data || []) as Client[]
+          if (!isMissingBalanceDue(attempt.error)) throw attempt.error
+
+          const fallback = await supabase
             .from('clients')
             .select(CLIENT_COLUMNS)
             .eq('clinic_id', clinicId)
             .or(`name.ilike.%${normalized}%,phone.ilike.%${normalized}%`)
             .limit(SEARCH_LIMIT)
-          if (error) throw error
-          return (data || []) as Client[]
+          if (fallback.error) throw fallback.error
+          return (fallback.data || []) as Client[]
         },
         staleTime: STALE_TIME,
       })
@@ -218,6 +251,7 @@ export const useClients = (opts?: { pageSize?: number }) => {
 
   return {
     clients,
+    duesSupported,
     loading: listQuery.isLoading,
     error: listQuery.error ? listQuery.error.message ?? 'An error occurred' : null,
     totalCount,

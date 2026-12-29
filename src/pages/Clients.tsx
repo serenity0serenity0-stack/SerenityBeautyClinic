@@ -7,6 +7,7 @@ import { Badge } from '../components/ui/Badge'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { ConsumeBalanceDialog } from '../components/ui/ConsumeBalanceDialog'
 import { useClients } from '../db/hooks/useClients'
+import { useClientDues } from '../db/hooks/useClientDues'
 import { useTransactions } from '../db/hooks/useTransactions'
 import { useBarbers } from '../db/hooks/useBarbers'
 import { useCustomerNotes } from '../db/hooks/useCustomerNotes'
@@ -19,11 +20,12 @@ import { Trash2, Edit2, Plus, Calendar, Clock, Filter, User, MessageSquare, Save
 import { Skeleton, CardGridSkeleton, ClientCardSkeleton, DetailHistorySkeleton } from '../components/skeletons'
 import toast from 'react-hot-toast'
 
-type SortBy = 'name' | 'visits' | 'spent' | 'recent'
+type SortBy = 'name' | 'visits' | 'spent' | 'owed' | 'recent'
 
 export const Clients: React.FC = () => {
   const { t, i18n } = useTranslation()
-  const { clients, loading: clientsLoading, totalCount, page, totalPages, setPage, addClient, updateClient, deleteClient, searchClients } = useClients()
+  const { clients, loading: clientsLoading, duesSupported, totalCount, page, totalPages, setPage, addClient, updateClient, deleteClient, searchClients } = useClients()
+  const { ledger: clientDues, supported: duesTableSupported, fetchDues, recordPayment } = useClientDues()
   const { getTransactionsByclient_id } = useTransactions()
   const { barbers, fetchBarbers } = useBarbers()
   const { notes, fetchNotes, addNote, updateNote, deleteNote } = useCustomerNotes()
@@ -40,6 +42,9 @@ export const Clients: React.FC = () => {
   const [clientAdjustments, setClientAdjustments] = useState<BalanceAdjustment[]>([])
   const [editingclient_id, setEditingclient_id] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [dueAmount, setDueAmount] = useState('')
+  const [dueNote, setDueNote] = useState('')
+  const [savingPayment, setSavingPayment] = useState(false)
   const [formData, setFormData] = useState({ name: '', phone: '', email: '', birthday: '', is_vip: false })
   const [editFormData, setEditFormData] = useState({ name: '', phone: '', email: '', birthday: '', is_vip: false })
 
@@ -123,6 +128,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
         setClientConsumptions(consumptions || [])
         setClientAdjustments(adjustments || [])
         await fetchNotes(clientId)
+        await fetchDues(clientId)
       } catch (err) {
         if (!cancelled) toast.error('Failed to load visit history')
       } finally {
@@ -133,6 +139,28 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
 
     return () => { cancelled = true }
   }, [isDetailModalOpen, selectedClientForDetail?.id])
+
+  const handleRecordPayment = async () => {
+    const amount = parseFloat(dueAmount)
+    if (!selectedClientForDetail?.id || !Number.isFinite(amount) || amount <= 0) {
+      toast.error(t('clients.err_amount'))
+      return
+    }
+    setSavingPayment(true)
+    try {
+      await recordPayment({ clientId: selectedClientForDetail.id, amount, note: dueNote })
+      setDueAmount('')
+      setDueNote('')
+      setSelectedClientForDetail((prev: any) =>
+        prev ? { ...prev, balance_due: Math.max(0, (prev.balance_due || 0) - amount) } : prev,
+      )
+      toast.success(t('clients.payment_saved'))
+    } catch (err: any) {
+      toast.error(err?.message === 'dues_not_available' ? t('clients.owed_unavailable') : err?.message)
+    } finally {
+      setSavingPayment(false)
+    }
+  }
 
   const handleAddClient = async () => {
     if (!formData.name.trim()) {
@@ -241,11 +269,13 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
   const formatMoney = (amount: number): string =>
     formatMoneyShared(amount, i18n.language)
 
+  // Named for its origin, but it follows the app language: an English screen
+  // was printing "30 2026 نوفمبر".
   const formatArabicDate = (date: string): string => {
     try {
-      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+      return new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
         day: '2-digit',
-        month: 'long',
+        month: 'short',
         year: 'numeric',
       }).format(new Date(`${date}T12:00:00`))
     } catch {
@@ -429,6 +459,10 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
           return b.total_visits - a.total_visits
         case 'spent':
           return b.total_spent - a.total_spent
+        case 'owed':
+          // Nothing owed is the default until the money-owed migration is run,
+          // so this order is simply unchanged in that case.
+          return (b.balance_due || 0) - (a.balance_due || 0)
         case 'recent':
           return 0 // Keep original order
       }
@@ -525,6 +559,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
               <option value="name">{t('clients.sort_name')}</option>
               <option value="visits">{t('clients.visits')}</option>
               <option value="spent">{t('clients.spent')}</option>
+              <option value="owed">{t('clients.sort_owed')}</option>
             </select>
           </div>
 
@@ -574,8 +609,14 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                     <p className="text-xs text-gray-400">{client.phone}</p>
                     <div className="flex gap-2 mt-2 flex-wrap">
                       {client.is_vip && <Badge label="VIP" variant="gold" />}
-                      <Badge label={`${client.total_visits} visits`} variant="info" />
+                      <Badge label={t('clients.visits_badge', { count: client.total_visits })} variant="info" />
                       <Badge label={formatMoneyShared(client.total_spent, i18n.language)} variant="success" />
+                      {(client.balance_due || 0) > 0 && (
+                        <Badge
+                          label={`${t('clients.owed')}: ${formatMoneyShared(client.balance_due || 0, i18n.language)}`}
+                          variant="danger"
+                        />
+                      )}
                     </div>
                   </div>
                   <div className="flex gap-2">
@@ -819,19 +860,84 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
         {selectedClientForDetail && (
           <div className="space-y-6">
             {/* Client Summary */}
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="bg-white/5 p-4 rounded-lg">
-                <p className="text-xs text-gray-400 mb-1">Total Visits</p>
+                <p className="text-xs text-gray-400 mb-1">{t('clients.visits')}</p>
                 <p className="text-2xl font-bold text-pink-400">{selectedClientForDetail.total_visits}</p>
               </div>
               <div className="bg-white/5 p-4 rounded-lg">
-                <p className="text-xs text-gray-400 mb-1">Total Spent</p>
+                <p className="text-xs text-gray-400 mb-1">{t('clients.total_spent')}</p>
                 <p className="text-2xl font-bold text-pink-400">{formatMoneyShared(selectedClientForDetail.total_spent, i18n.language)}</p>
               </div>
               <div className="bg-white/5 p-4 rounded-lg">
-                <p className="text-xs text-gray-400 mb-1">Status</p>
-                <p className="text-2xl font-bold text-pink-400">{selectedClientForDetail.is_vip ? 'VIP ⭐' : 'Regular'}</p>
+                <p className="text-xs text-gray-400 mb-1">{t('clients.status')}</p>
+                <p className="text-2xl font-bold text-pink-400">
+                  {selectedClientForDetail.is_vip ? `VIP ⭐` : t('clients.status_regular')}
+                </p>
               </div>
+              <div className="bg-white/5 p-4 rounded-lg">
+                <p className="text-xs text-gray-400 mb-1">{t('clients.owed')}</p>
+                <p className={`text-2xl font-bold ${(selectedClientForDetail.balance_due || 0) > 0 ? 'text-red-300' : 'text-green-300'}`}>
+                  {duesSupported ? formatMoneyShared(selectedClientForDetail.balance_due || 0, i18n.language) : '—'}
+                </p>
+              </div>
+            </div>
+
+            {/* Money owed: record a payment against the ledger */}
+            <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <h3 className="text-base font-bold text-white">{t('clients.record_payment')}</h3>
+                {!duesSupported && (
+                  <span className="text-[11px] font-semibold text-amber-300/90">{t('clients.owed_unavailable')}</span>
+                )}
+              </div>
+
+              {duesSupported ? (
+                <div className="mt-3 flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={dueAmount}
+                    onChange={(e) => setDueAmount(e.target.value)}
+                    inputMode="decimal"
+                    placeholder={t('clients.payment_amount')}
+                    className="w-full sm:w-32 px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm placeholder:text-gray-500"
+                  />
+                  <input
+                    value={dueNote}
+                    onChange={(e) => setDueNote(e.target.value)}
+                    placeholder={t('clients.payment_note')}
+                    className="flex-1 px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm placeholder:text-gray-500"
+                  />
+                  <button
+                    onClick={handleRecordPayment}
+                    disabled={savingPayment || !(parseFloat(dueAmount) > 0)}
+                    className="px-4 py-2 bg-green-600/80 hover:bg-green-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition"
+                  >
+                    {t('clients.record_payment')}
+                  </button>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-gray-400">{t('clients.owed_hint')}</p>
+              )}
+
+              {duesTableSupported && clientDues.length > 0 && (
+                <ul className="mt-3 space-y-1.5">
+                  {clientDues.slice(0, 5).map((d) => (
+                    <li key={d.id} className="flex items-center justify-between gap-2 text-xs bg-black/20 rounded-lg px-3 py-1.5">
+                      <span className="text-gray-300 truncate">
+                        {d.kind === 'payment'
+                          ? t('clients.due_payment')
+                          : d.kind === 'write_off'
+                            ? t('clients.due_write_off')
+                            : t('clients.due_charge')}
+                        {d.note ? ` — ${d.note}` : ''}
+                      </span>
+                      <span className={`font-semibold ${d.kind === 'charge' ? 'text-red-300' : 'text-green-300'}`}>
+                        {formatMoneyShared(d.amount, i18n.language)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             {/* Client Balance (sessions/pulses) — desktop workspace with per-variant cards */}
@@ -995,26 +1101,26 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
               <Skeleton loading={detailLoading} skeleton={<DetailHistorySkeleton rows={3} />}>
               {clientTransactions.length > 0 ? (
                 <div className="space-y-3 max-h-80 overflow-y-auto">
-                  {clientTransactions.map((t, idx) => {
-                    const serviceNames = getTransactionServiceNames(t)
-                    const doctorName = getDoctorName(t)
-                    const paid = t.status !== 'pending'
+                  {clientTransactions.map((tx, idx) => {
+                    const serviceNames = getTransactionServiceNames(tx)
+                    const doctorName = getDoctorName(tx)
+                    const paid = tx.status !== 'pending'
                     const bookingStatusLabel =
-                      t.status === 'completed' ? t('clients.complete')
-                      : t.status === 'pending' ? t('clients.st_pending')
-                      : t.status === 'cancelled' ? t('clients.st_cancelled')
-                      : t.status || t('clients.complete')
+                      tx.status === 'completed' ? t('clients.complete')
+                      : tx.status === 'pending' ? t('clients.st_pending')
+                      : tx.status === 'cancelled' ? t('clients.st_cancelled')
+                      : tx.status || t('clients.complete')
 
                     return (
-                      <div key={t.id || idx} className="bg-white/5 p-4 rounded-lg border border-white/10">
+                      <div key={tx.id || idx} className="bg-white/5 p-4 rounded-lg border border-white/10">
                         <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
                           <div className="flex items-center gap-2">
                             <Calendar size={16} className="text-pink-400" />
-                            <span className="text-white font-semibold">{formatArabicDate(t.date)}</span>
+                            <span className="text-white font-semibold">{formatArabicDate(tx.date)}</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <Clock size={16} className="text-pink-400" />
-                            <span className="text-gray-300">{formatArabicTime(t.time)}</span>
+                            <span className="text-gray-300">{formatArabicTime(tx.time)}</span>
                           </div>
                         </div>
 
@@ -1044,7 +1150,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                         </div>
 
                         <div className="flex items-center justify-between pt-2 border-t border-white/10">
-                          <span className="text-lg font-bold text-pink-400">{formatMoney(t.total)}</span>
+                          <span className="text-lg font-bold text-pink-400">{formatMoney(tx.total)}</span>
                           <div className="flex gap-2 flex-wrap">
                             <Badge label={paid ? t('clients.paid') : t('clients.unpaid')} variant={paid ? 'success' : 'danger'} size="sm" />
                             <Badge label={bookingStatusLabel} variant="info" size="sm" />
@@ -1115,20 +1221,20 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                   <div className="space-y-3 max-h-[30rem] overflow-y-auto pr-1">
                     {entries.map((e) => {
                       if (e.kind === 'sale' && e.tx) {
-                        const t = e.tx
-                        const serviceNames = getTransactionServiceNames(t)
-                        const doctorName = getDoctorName(t)
+                        const tx = e.tx
+                        const serviceNames = getTransactionServiceNames(tx)
+                        const doctorName = getDoctorName(tx)
                         return (
                           <div key={e.key} className="bg-white/5 p-4 rounded-lg border border-white/10">
                             <div className="flex items-start justify-between flex-wrap gap-2">
                               <div className="flex items-center gap-2 text-sm">
                                 <Receipt size={16} className="text-pink-400" />
-                                <span className="text-white font-semibold">{formatArabicDate(t.date)}</span>
+                                <span className="text-white font-semibold">{formatArabicDate(tx.date)}</span>
                                 <Clock size={13} className="text-pink-400" />
-                                <span className="text-gray-300 text-xs">{formatArabicTime(t.time)}</span>
+                                <span className="text-gray-300 text-xs">{formatArabicTime(tx.time)}</span>
                               </div>
-                              {t.invoice_no && (
-                                <span className="text-xs text-gray-500">{t('clients.invoice_no')} {t.invoice_no}</span>
+                              {tx.invoice_no && (
+                                <span className="text-xs text-gray-500">{t('clients.invoice_no')} {tx.invoice_no}</span>
                               )}
                             </div>
 
@@ -1149,24 +1255,24 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
 
 <div className="flex items-center justify-between mt-3 pt-2 border-t border-white/10">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-lg font-bold text-pink-400">{formatMoney(t.total)}</span>
+                                  <span className="text-lg font-bold text-pink-400">{formatMoney(tx.total)}</span>
                                   <Badge
-                                    label={t.payment_method === 'card' ? t('clients.card') : t.payment_method === 'wallet' ? t('clients.wallet') : t('clients.cash')}
+                                    label={tx.payment_method === 'card' ? t('clients.card') : tx.payment_method === 'wallet' ? t('clients.wallet') : t('clients.cash')}
                                     variant="info"
                                     size="sm"
                                   />
                                 </div>
                                 <div className="flex items-center gap-2">
-                                  {t.is_completed === false ? (
+                                  {tx.is_completed === false ? (
                                     <>
                                       <Badge label={t('clients.not_complete')} variant="danger" size="sm" />
                                       <button
-                                        onClick={() => handleApproveTransaction(t.id)}
-                                        disabled={approvingTxId === t.id}
+                                        onClick={() => handleApproveTransaction(tx.id)}
+                                        disabled={approvingTxId === tx.id}
                                         className="text-[11px] flex items-center gap-1 px-2 py-1 bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 rounded-lg hover:bg-emerald-600/30 transition disabled:opacity-60"
                                         title={t('clients.approve_title')}
                                       >
-                                        {approvingTxId === t.id ? (
+                                        {approvingTxId === tx.id ? (
                                           t('clients.working')
                                         ) : (
                                           <>
