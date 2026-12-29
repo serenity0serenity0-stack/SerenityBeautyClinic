@@ -420,8 +420,10 @@ export const Services: React.FC = () => {
                             )}
                             {isPackage && (service.expiry_value ?? 0) > 0 ? (
                               <span className="text-[11px] bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-full px-2 py-0.5">
-                                ⏰ {t('services.badge_valid')} {service.expiry_value}{' '}
-                                {service.expiry_unit === 'days' ? t('services.unit_days') : service.expiry_unit === 'weeks' ? t('services.unit_weeks') : t('services.unit_months')}
+                                ⏰ {t(
+                                  service.expiry_unit === 'days' ? 'common.valid_days' : service.expiry_unit === 'weeks' ? 'common.valid_weeks' : 'common.valid_months',
+                                  { count: service.expiry_value ?? 0 },
+                                )}
                               </span>
                             ) : null}
                             <span className="text-[11px] text-gray-400">🏷️ {service.category}</span>
@@ -440,7 +442,7 @@ export const Services: React.FC = () => {
                               e.stopPropagation()
                               openEditService(service)
                             }}
-                            className="p-2 hover:bg-blue-500/10 rounded transition"
+                            className="p-2 hover:bg-blue-500/10 rounded-[var(--ds-radius-sm)] transition"
                             title={t('services.edit')}
                           >
                             <Edit2 size={18} className="text-blue-400" />
@@ -450,7 +452,7 @@ export const Services: React.FC = () => {
                               e.stopPropagation()
                               handleDeleteService(service.id!)
                             }}
-                            className="p-2 hover:bg-red-500/10 rounded transition"
+                            className="p-2 hover:bg-red-500/10 rounded-[var(--ds-radius-sm)] transition"
                             title={t('services.delete_service')}
                           >
                             <Trash2 size={18} className="text-red-400" />
@@ -480,7 +482,7 @@ export const Services: React.FC = () => {
                               }}
                               whileHover={{ scale: 1.02 }}
                               whileTap={{ scale: 0.98 }}
-                              className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-green-500/10 text-green-400 border border-green-400/30 rounded hover:bg-green-500/20 transition text-sm"
+                              className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-green-500/10 text-green-400 border border-green-400/30 rounded-[var(--ds-radius-sm)] hover:bg-green-500/20 transition text-sm"
                             >
                               <Plus size={16} />
                               {t('services.add_variant')}
@@ -515,9 +517,10 @@ export const Services: React.FC = () => {
                                           {variant.package_quantity} {variant.unit_label || ''}
                                           {(variant.bonus_quantity || 0) > 0 ? ` + ${variant.bonus_quantity} ${t('services.bonus_suffix')}` : ''}
                                           {(variant.expiry_value ?? 0) > 0
-                                            ? ` — ${t('services.badge_valid')} ${variant.expiry_value} ${
-                                                variant.expiry_unit === 'days' ? t('services.unit_days') : variant.expiry_unit === 'weeks' ? t('services.unit_weeks') : t('services.unit_months')
-                                              }`
+                                            ? ` — ${t(
+                                                variant.expiry_unit === 'days' ? 'common.valid_days' : variant.expiry_unit === 'weeks' ? 'common.valid_weeks' : 'common.valid_months',
+                                                { count: variant.expiry_value ?? 0 },
+                                              )}`
                                             : ''}
                                         </p>
                                       ) : null}
@@ -541,14 +544,14 @@ export const Services: React.FC = () => {
                                           setSelectedServiceForVariant({ id: serviceId })
                                           setIsEditVariantOpen(true)
                                         }}
-                                        className="p-1 hover:bg-blue-500/20 rounded transition"
+                                        className="p-1 hover:bg-blue-500/20 rounded-[var(--ds-radius-sm)] transition"
                                         title={t('services.edit')}
                                       >
                                         <Edit2 size={16} className="text-blue-400" />
                                       </button>
                                       <button
                                         onClick={() => handleDeleteVariant(variant.id)}
-                                        className="p-1 hover:bg-red-500/10 rounded transition"
+                                        className="p-1 hover:bg-red-500/10 rounded-[var(--ds-radius-sm)] transition"
                                         title={t('services.delete')}
                                       >
                                         <X size={16} className="text-red-400" />

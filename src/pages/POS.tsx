@@ -627,7 +627,10 @@ export const POS: React.FC = () => {
                                   ) : null}
                                   {isPackage && service.expiry_value && service.expiry_unit ? (
                                     <span className="text-[10px] bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-full px-2 py-0.5">
-                                      ⏰ {t('pos.valid_for')} {service.expiry_value} {service.expiry_unit === 'days' ? t('pos.unit_days') : service.expiry_unit === 'weeks' ? t('pos.unit_weeks') : t('pos.unit_months')}
+                                      ⏰ {t(
+                                        service.expiry_unit === 'days' ? 'common.valid_days' : service.expiry_unit === 'weeks' ? 'common.valid_weeks' : 'common.valid_months',
+                                        { count: service.expiry_value ?? 0 },
+                                      )}
                                     </span>
                                   ) : null}
                                   {variants.length > 0 && (
@@ -698,7 +701,7 @@ export const POS: React.FC = () => {
                                     onClick={() => addToCart(service, variant)}
                                     whileHover={{ scale: 1.02 }}
                                     whileTap={{ scale: 0.98 }}
-                                    className="w-full flex items-center justify-between p-2 bg-[var(--ds-surface-raised)] hover:bg-white/10 border border-[var(--ds-border)] hover:border-pink-500/30 rounded transition text-left"
+                                    className="w-full flex items-center justify-between p-2 bg-[var(--ds-surface-raised)] hover:bg-white/10 border border-[var(--ds-border)] hover:border-pink-500/30 rounded-[var(--ds-radius-sm)] transition text-left"
                                   >
                                     <div className="flex-1 min-w-0">
                                       <p className="text-white text-sm truncate">{variant.name}</p>
