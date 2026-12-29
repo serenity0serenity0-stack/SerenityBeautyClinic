@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../utils/formatCurrency'
-import { GlassCard } from '../components/ui/GlassCard'
+import { Card } from '../components/ui/ds/Card'
 import { Modal } from '../components/ui/Modal'
 import { useServices } from '../db/hooks/useServices'
 import { useServiceVariants } from '../db/hooks/useServiceVariants'
@@ -333,7 +333,7 @@ export const Services: React.FC = () => {
         className="flex items-center justify-between"
       >
         <div>
-          <h1 className="text-3xl font-bold text-white">{t('services.title')}</h1>
+          <h1 className="ds-page-title">{t('services.title')}</h1>
           <p className="text-sm text-gray-400 mt-1">
             {t('services.subtitle')}
           </p>
@@ -344,7 +344,7 @@ export const Services: React.FC = () => {
               onClick={handleDeleteAllServices}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              className="flex items-center gap-2 px-4 py-2 bg-red-500/20 text-red-400 border border-red-400/20 rounded-lg hover:bg-red-500/30 transition"
+              className="flex items-center gap-2 px-4 py-2 bg-red-500/20 text-red-400 border border-red-400/20 rounded-[var(--ds-radius-sm)] hover:bg-red-500/30 transition"
               title={t('services.delete_all_title')}
             >
               <Trash2 size={20} />
@@ -355,7 +355,7 @@ export const Services: React.FC = () => {
             onClick={openAddService}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/20 rounded-lg hover:bg-gradient-to-r from-pink-600 to-pink-700/30 transition"
+            className="ds-btn ds-btn--primary"
           >
             <Plus size={20} />
             {t('services.new_service')}
@@ -389,12 +389,12 @@ export const Services: React.FC = () => {
                   exit={{ opacity: 0, y: -10 }}
                   transition={{ delay: idx * 0.05 }}
                 >
-                  <GlassCard className={isPackage ? 'hover:border-purple-500/50 transition' : 'hover:border-pink-500/50 transition'}>
+                  <Card className={isPackage ? 'hover:border-purple-500/50 transition' : 'hover:border-pink-500/50 transition'}>
                     <div className="space-y-4">
                       {/* Service Header - CLICKABLE DROPDOWN */}
                       <button
                         onClick={() => setExpandedServiceId(isExpanded ? null : serviceId)}
-                        className="w-full flex items-center justify-between p-3 hover:bg-white/5 rounded-lg transition group"
+                        className="w-full flex items-center justify-between p-3 hover:bg-[var(--ds-surface-raised)] rounded-[var(--ds-radius-sm)] transition group"
                       >
                         <div className="flex-1 text-right">
                           <div className="flex items-center gap-2">
@@ -414,7 +414,7 @@ export const Services: React.FC = () => {
                                   : ''}
                               </span>
                             ) : (
-                              <span className="text-[11px] bg-white/5 border border-white/10 text-gray-300 rounded-full px-2 py-0.5">
+                              <span className="text-[11px] bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] text-gray-300 rounded-full px-2 py-0.5">
                                 {t('services.badge_regular')}
                               </span>
                             )}
@@ -470,7 +470,7 @@ export const Services: React.FC = () => {
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
-                            className="space-y-3 border-t border-white/10 pt-4"
+                            className="space-y-3 border-t border-[var(--ds-border)] pt-4"
                           >
                             {/* Add Variant Button */}
                             <motion.button
@@ -495,7 +495,7 @@ export const Services: React.FC = () => {
                                     initial={{ opacity: 0, x: -10 }}
                                     animate={{ opacity: 1, x: 0 }}
                                     exit={{ opacity: 0, x: 10 }}
-                                    className={`flex items-center justify-between p-3 bg-gradient-to-r from-white/5 to-white/0 rounded-lg border ${
+                                    className={`flex items-center justify-between p-3 bg-gradient-to-r from-white/5 to-white/0 rounded-[var(--ds-radius-sm)] border ${
                                       !variant.isActive
                                         ? 'border-red-400/30 opacity-60'
                                         : 'border-pink-500/20 hover:border-pink-500/40'
@@ -562,25 +562,25 @@ export const Services: React.FC = () => {
                         )}
                       </AnimatePresence>
                     </div>
-                  </GlassCard>
+                  </Card>
                 </motion.div>
               )
             })
           ) : (
-            <GlassCard className="col-span-full">
+            <Card className="col-span-full">
               <div className="text-center py-12">
                 <p className="text-gray-400 mb-4">{t('services.empty')}</p>
                 <motion.button
                   onClick={openAddService}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  className="flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 border border-pink-500/20 rounded-lg hover:bg-gradient-to-r from-pink-600 to-pink-700/30 transition mx-auto"
+                  className="ds-btn ds-btn--primary mx-auto"
                 >
                   <Plus size={20} />
                   {t('services.add_first')}
                 </motion.button>
               </div>
-            </GlassCard>
+            </Card>
           )}
         </AnimatePresence>
       </div>
@@ -602,7 +602,7 @@ export const Services: React.FC = () => {
                 placeholder={t('services.name_ph')}
                 value={serviceForm.nameAr}
                 onChange={(e) => setServiceForm({ ...serviceForm, nameAr: e.target.value })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
                 autoFocus
               />
             </div>
@@ -613,7 +613,7 @@ export const Services: React.FC = () => {
                 placeholder="Example: Pulses, Mesotherapy Sessions"
                 value={serviceForm.nameEn}
                 onChange={(e) => setServiceForm({ ...serviceForm, nameEn: e.target.value })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
               />
             </div>
           </div>
@@ -633,7 +633,7 @@ export const Services: React.FC = () => {
                 placeholder={t('services.price_ph')}
                 value={serviceForm.price}
                 onChange={(e) => setServiceForm({ ...serviceForm, price: parseFloat(e.target.value.replace(',', '.')) || 0 })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
               />
             </div>
             <div>
@@ -644,7 +644,7 @@ export const Services: React.FC = () => {
                 placeholder={t('services.category_ph')}
                 value={serviceForm.category}
                 onChange={(e) => setServiceForm({ ...serviceForm, category: e.target.value })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
               />
               <datalist id="category-suggestions">
                 {categorySuggestions.map((c) => (
@@ -669,7 +669,7 @@ export const Services: React.FC = () => {
                 const raw = e.target.value
                 setServiceForm({ ...serviceForm, duration: raw === '' ? 0 : parseInt(raw, 10) })
               }}
-              className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+              className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
             />
             <p className="text-xs text-gray-400 mt-1">{t('services.duration_hint')}</p>
           </div>
@@ -681,10 +681,10 @@ export const Services: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setServiceForm({ ...serviceForm, serviceType: 'regular' })}
-                className={`px-4 py-3 rounded-lg border text-sm font-bold transition ${
+                className={`px-4 py-3 rounded-[var(--ds-radius-sm)] border text-sm font-bold transition ${
                   serviceForm.serviceType === 'regular'
                     ? 'bg-pink-600/30 border-pink-500 text-pink-300'
-                    : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
+                    : 'bg-[var(--ds-surface-raised)] border-[var(--ds-border)] text-gray-300 hover:bg-white/20'
                 }`}
               >
                 {t('services.type_regular')}
@@ -692,10 +692,10 @@ export const Services: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setServiceForm({ ...serviceForm, serviceType: 'package' })}
-                className={`px-4 py-3 rounded-lg border text-sm font-bold transition ${
+                className={`px-4 py-3 rounded-[var(--ds-radius-sm)] border text-sm font-bold transition ${
                   serviceForm.serviceType === 'package'
                     ? 'bg-purple-600/30 border-purple-500 text-purple-300'
-                    : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
+                    : 'bg-[var(--ds-surface-raised)] border-[var(--ds-border)] text-gray-300 hover:bg-white/20'
                 }`}
               >
                 {t('services.type_package')}
@@ -711,7 +711,7 @@ export const Services: React.FC = () => {
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
-              className="space-y-4 p-4 bg-purple-500/5 border border-purple-500/20 rounded-lg"
+              className="space-y-4 p-4 bg-purple-500/5 border border-purple-500/20 rounded-[var(--ds-radius-sm)]"
             >
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -721,7 +721,7 @@ export const Services: React.FC = () => {
                     placeholder={t('services.unit_ph')}
                     value={serviceForm.unitLabel}
                     onChange={(e) => setServiceForm({ ...serviceForm, unitLabel: e.target.value })}
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
@@ -734,7 +734,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setServiceForm({ ...serviceForm, packageQuantity: parseInt(e.target.value) || 0 })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
               </div>
@@ -750,7 +750,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setServiceForm({ ...serviceForm, bonusQuantity: parseInt(e.target.value) || 0 })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
@@ -763,7 +763,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setServiceForm({ ...serviceForm, expiryValue: parseInt(e.target.value) || 0 })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
@@ -773,7 +773,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setServiceForm({ ...serviceForm, expiryUnit: e.target.value as any })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white focus:outline-none focus:border-purple-500"
                   >
                     <option value="days">{t('services.unit_days')}</option>
                     <option value="weeks">{t('services.unit_weeks')}</option>
@@ -814,7 +814,7 @@ export const Services: React.FC = () => {
               onClick={handleSaveService}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="flex-1 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700 text-white rounded-lg font-semibold hover:from-pink-700 hover:to-pink-800 transition shadow-lg"
+              className="ds-btn ds-btn--primary flex-1"
             >
               {editingService ? t('services.save_edits') : t('services.add_service_btn')}
             </motion.button>
@@ -822,7 +822,7 @@ export const Services: React.FC = () => {
               onClick={() => setIsServiceModalOpen(false)}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="flex-1 px-4 py-2 bg-white/10 text-white rounded-lg font-semibold hover:bg-white/20 transition"
+              className="ds-btn ds-btn--secondary flex-1"
             >
               {t('services.cancel')}
             </motion.button>
@@ -849,7 +849,7 @@ export const Services: React.FC = () => {
               placeholder={t('services.variant_name_ph')}
               value={variantForm.name}
               onChange={(e) => setVariantForm({ ...variantForm, name: e.target.value })}
-              className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+              className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
               autoFocus
             />
           </div>
@@ -861,10 +861,10 @@ export const Services: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setVariantForm({ ...variantForm, serviceType: 'regular' })}
-                className={`px-4 py-2 rounded-lg border text-sm font-bold transition ${
+                className={`px-4 py-2 rounded-[var(--ds-radius-sm)] border text-sm font-bold transition ${
                   variantForm.serviceType === 'regular'
                     ? 'bg-pink-600/30 border-pink-500 text-pink-300'
-                    : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
+                    : 'bg-[var(--ds-surface-raised)] border-[var(--ds-border)] text-gray-300 hover:bg-white/20'
                 }`}
               >
                 {t('services.variant_regular')}
@@ -872,10 +872,10 @@ export const Services: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setVariantForm({ ...variantForm, serviceType: 'package' })}
-                className={`px-4 py-2 rounded-lg border text-sm font-bold transition ${
+                className={`px-4 py-2 rounded-[var(--ds-radius-sm)] border text-sm font-bold transition ${
                   variantForm.serviceType === 'package'
                     ? 'bg-purple-600/30 border-purple-500 text-purple-300'
-                    : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
+                    : 'bg-[var(--ds-surface-raised)] border-[var(--ds-border)] text-gray-300 hover:bg-white/20'
                 }`}
               >
                 {t('services.variant_package')}
@@ -888,7 +888,7 @@ export const Services: React.FC = () => {
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
-              className="space-y-3 p-4 bg-purple-500/5 border border-purple-500/20 rounded-lg"
+              className="space-y-3 p-4 bg-purple-500/5 border border-purple-500/20 rounded-[var(--ds-radius-sm)]"
             >
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -898,7 +898,7 @@ export const Services: React.FC = () => {
                     placeholder={t('services.unit_ph')}
                     value={variantForm.unitLabel}
                     onChange={(e) => setVariantForm({ ...variantForm, unitLabel: e.target.value })}
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
@@ -911,7 +911,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setVariantForm({ ...variantForm, packageQuantity: parseInt(e.target.value) || 0 })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
               </div>
@@ -927,7 +927,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setVariantForm({ ...variantForm, bonusQuantity: parseInt(e.target.value) || 0 })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
@@ -940,7 +940,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setVariantForm({ ...variantForm, expiryValue: parseInt(e.target.value) || 0 })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
@@ -950,7 +950,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setVariantForm({ ...variantForm, expiryUnit: e.target.value as any })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white focus:outline-none focus:border-purple-500"
                   >
                     <option value="days">{t('services.unit_days')}</option>
                     <option value="weeks">{t('services.unit_weeks')}</option>
@@ -971,7 +971,7 @@ export const Services: React.FC = () => {
                 placeholder={t('services.bonus_ph')}
                 value={variantForm.price}
                 onChange={(e) => setVariantForm({ ...variantForm, price: parseFloat(e.target.value.replace(',', '.')) || 0 })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
               />
             </div>
 
@@ -982,7 +982,7 @@ export const Services: React.FC = () => {
                 placeholder="30"
                 value={variantForm.duration}
                 onChange={(e) => setVariantForm({ ...variantForm, duration: parseInt(e.target.value) || 30 })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
               />
             </div>
           </div>
@@ -992,7 +992,7 @@ export const Services: React.FC = () => {
               onClick={handleAddVariant}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="flex-1 px-4 py-2 bg-green-500 text-white rounded-lg font-semibold hover:bg-green-600 transition"
+              className="flex-1 px-4 py-2 bg-green-500 text-white rounded-[var(--ds-radius-sm)] font-semibold hover:bg-green-600 transition"
             >
               {t('services.add')}
             </motion.button>
@@ -1004,7 +1004,7 @@ export const Services: React.FC = () => {
               }}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="flex-1 px-4 py-2 bg-white/10 text-white rounded-lg font-semibold hover:bg-white/20 transition"
+              className="ds-btn ds-btn--secondary flex-1"
             >
               {t('services.cancel')}
             </motion.button>
@@ -1031,7 +1031,7 @@ export const Services: React.FC = () => {
               placeholder={t('services.variant_name_ph')}
               value={editVariantForm.name}
               onChange={(e) => setEditVariantForm({ ...editVariantForm, name: e.target.value })}
-              className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+              className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
               autoFocus
             />
           </div>
@@ -1043,10 +1043,10 @@ export const Services: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditVariantForm({ ...editVariantForm, serviceType: 'regular' })}
-                className={`px-4 py-2 rounded-lg border text-sm font-bold transition ${
+                className={`px-4 py-2 rounded-[var(--ds-radius-sm)] border text-sm font-bold transition ${
                   editVariantForm.serviceType === 'regular'
                     ? 'bg-pink-600/30 border-pink-500 text-pink-300'
-                    : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
+                    : 'bg-[var(--ds-surface-raised)] border-[var(--ds-border)] text-gray-300 hover:bg-white/20'
                 }`}
               >
                 {t('services.variant_regular')}
@@ -1054,10 +1054,10 @@ export const Services: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditVariantForm({ ...editVariantForm, serviceType: 'package' })}
-                className={`px-4 py-2 rounded-lg border text-sm font-bold transition ${
+                className={`px-4 py-2 rounded-[var(--ds-radius-sm)] border text-sm font-bold transition ${
                   editVariantForm.serviceType === 'package'
                     ? 'bg-purple-600/30 border-purple-500 text-purple-300'
-                    : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
+                    : 'bg-[var(--ds-surface-raised)] border-[var(--ds-border)] text-gray-300 hover:bg-white/20'
                 }`}
               >
                 {t('services.variant_package')}
@@ -1070,7 +1070,7 @@ export const Services: React.FC = () => {
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
-              className="space-y-3 p-4 bg-purple-500/5 border border-purple-500/20 rounded-lg"
+              className="space-y-3 p-4 bg-purple-500/5 border border-purple-500/20 rounded-[var(--ds-radius-sm)]"
             >
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -1080,7 +1080,7 @@ export const Services: React.FC = () => {
                     placeholder={t('services.unit_ph')}
                     value={editVariantForm.unitLabel}
                     onChange={(e) => setEditVariantForm({ ...editVariantForm, unitLabel: e.target.value })}
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
@@ -1093,7 +1093,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setEditVariantForm({ ...editVariantForm, packageQuantity: parseInt(e.target.value) || 0 })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
               </div>
@@ -1109,7 +1109,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setEditVariantForm({ ...editVariantForm, bonusQuantity: parseInt(e.target.value) || 0 })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
@@ -1122,7 +1122,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setEditVariantForm({ ...editVariantForm, expiryValue: parseInt(e.target.value) || 0 })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
                 <div>
@@ -1132,7 +1132,7 @@ export const Services: React.FC = () => {
                     onChange={(e) =>
                       setEditVariantForm({ ...editVariantForm, expiryUnit: e.target.value as any })
                     }
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white focus:outline-none focus:border-purple-500"
                   >
                     <option value="days">{t('services.unit_days')}</option>
                     <option value="weeks">{t('services.unit_weeks')}</option>
@@ -1153,7 +1153,7 @@ export const Services: React.FC = () => {
                 placeholder={t('services.bonus_ph')}
                 value={editVariantForm.price}
                 onChange={(e) => setEditVariantForm({ ...editVariantForm, price: parseFloat(e.target.value.replace(',', '.')) || 0 })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
               />
             </div>
 
@@ -1164,7 +1164,7 @@ export const Services: React.FC = () => {
                 placeholder="30"
                 value={editVariantForm.duration}
                 onChange={(e) => setEditVariantForm({ ...editVariantForm, duration: parseInt(e.target.value) || 30 })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
               />
             </div>
           </div>
@@ -1174,7 +1174,7 @@ export const Services: React.FC = () => {
               onClick={handleEditVariant}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg font-semibold hover:bg-blue-600 transition"
+              className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-[var(--ds-radius-sm)] font-semibold hover:bg-blue-600 transition"
             >
               {t('services.save_edits')}
             </motion.button>
@@ -1186,7 +1186,7 @@ export const Services: React.FC = () => {
               }}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="flex-1 px-4 py-2 bg-white/10 text-white rounded-lg font-semibold hover:bg-white/20 transition"
+              className="ds-btn ds-btn--secondary flex-1"
             >
               {t('services.cancel')}
             </motion.button>
