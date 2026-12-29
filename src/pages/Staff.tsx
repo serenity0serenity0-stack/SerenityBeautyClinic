@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatMoney as formatMoneyShared } from '../utils/formatCurrency'
 import { useQueryClient } from '@tanstack/react-query'
-import { GlassCard } from '../components/ui/GlassCard'
+import { Card } from '../components/ui/ds/Card'
 import { Modal } from '../components/ui/Modal'
 import { Badge } from '../components/ui/Badge'
 import { useBarbers } from '../db/hooks/useBarbers'
@@ -282,10 +282,10 @@ export const Staff: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold text-white">{t('pages.staff_title')}</h1>
+        <h1 className="ds-page-title">{t('pages.staff_title')}</h1>
         <button
           onClick={openAddModal}
-          className="px-4 py-2 bg-pink-500 text-white rounded-lg font-semibold hover:bg-pink-600 transition flex items-center gap-2"
+          className="ds-btn ds-btn--primary"
         >
           <Plus size={20} />
           {t('common.add')} {t('pages.staff_title')}
@@ -299,7 +299,7 @@ export const Staff: React.FC = () => {
           type="month"
           value={selectedMonth}
           onChange={(e) => setSelectedMonth(e.target.value)}
-          className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-pink-400/40"
+          className="px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] text-white text-sm focus:outline-none focus:border-pink-400/40"
         />
         <span className="text-xs text-gray-500">
           {t('staff.month_note')}
@@ -308,7 +308,7 @@ export const Staff: React.FC = () => {
 
       {/* Summary Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <GlassCard className="bg-white/5">
+        <Card className="bg-[var(--ds-surface-raised)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-gray-400 text-sm">{t('pages.staff_count')}</p>
@@ -321,9 +321,9 @@ export const Staff: React.FC = () => {
             </div>
             <Users size={40} className="text-pink-400" />
           </div>
-        </GlassCard>
+        </Card>
 
-        <GlassCard className="bg-white/5">
+        <Card className="bg-[var(--ds-surface-raised)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-gray-400 text-sm">{t('staff.month_revenue')}</p>
@@ -336,9 +336,9 @@ export const Staff: React.FC = () => {
             </div>
             <DollarSign size={40} className="text-green-400" />
           </div>
-        </GlassCard>
+        </Card>
 
-        <GlassCard className="bg-white/5">
+        <Card className="bg-[var(--ds-surface-raised)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-gray-400 text-sm">{t('staff.month_ops')}</p>
@@ -351,7 +351,7 @@ export const Staff: React.FC = () => {
             </div>
             <TrendingUp size={40} className="text-blue-400" />
           </div>
-        </GlassCard>
+        </Card>
       </div>
 
       {/* Staff Grid */}
@@ -364,17 +364,17 @@ export const Staff: React.FC = () => {
         }
       >
       {barbers.length === 0 ? (
-        <GlassCard>
+        <Card>
           <div className="text-center py-12">
             <p className="text-gray-400">{t('staff.empty')}</p>
             <button
               onClick={openAddModal}
-              className="mt-4 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700 text-black rounded-lg font-semibold hover:from-pink-700 hover:to-pink-800 transition"
+              className="ds-btn ds-btn--primary mt-4"
             >
               {t('staff.add_now')}
             </button>
           </div>
-        </GlassCard>
+        </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {barbers.map((barber, idx) => {
@@ -391,7 +391,7 @@ export const Staff: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.05 }}
               >
-                <GlassCard
+                <Card
                   className={!barber.active ? 'opacity-75' : ''}
                   onClick={() => handleViewDetails(barber)}
                 >
@@ -399,7 +399,7 @@ export const Staff: React.FC = () => {
                     {/* Header */}
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
-                        <h3 className="text-white font-bold text-lg">{barber.name}</h3>
+                        <h3 className="ds-section-title">{barber.name}</h3>
                         {barber.phone && (
                           <p className="text-gray-400 text-sm mt-1">📱 {barber.phone}</p>
                         )}
@@ -425,7 +425,7 @@ export const Staff: React.FC = () => {
                           handleToggleActive(barber.id!, barber.active)
                         }}
                         title={t('staff.toggle_title')}
-                        className={`px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap cursor-pointer transition hover:opacity-80 ${
+                        className={`px-2.5 py-1 rounded-[var(--ds-radius-sm)] text-xs font-semibold whitespace-nowrap cursor-pointer transition hover:opacity-80 ${
                           barber.active 
                             ? 'bg-green-500/20 text-green-300'
                             : 'bg-red-500/20 text-red-300'
@@ -436,14 +436,14 @@ export const Staff: React.FC = () => {
 
                     {/* Inactive banner */}
                     {!barber.active && (
-                      <div className="bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-semibold rounded-lg px-3 py-2 flex items-center gap-2">
+                      <div className="bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-semibold rounded-[var(--ds-radius-sm)] px-3 py-2 flex items-center gap-2">
                         <UserX size={14} className="shrink-0" />
                         {t('staff.inactive_note')}
                       </div>
                     )}
 
                     {/* Stats */}
-                    <div className="space-y-3 border-t border-white/10 pt-3">
+                    <div className="space-y-3 border-t border-[var(--ds-border)] pt-3">
                       <div className="flex items-center justify-between">
                         <span className="text-gray-400 text-sm">{t('staff.clients_count')}</span>
                         <span className="text-white font-bold">{stats.clientCount}</span>
@@ -463,13 +463,13 @@ export const Staff: React.FC = () => {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex gap-2 pt-3 border-t border-white/10">
+                    <div className="flex gap-2 pt-3 border-t border-[var(--ds-border)]">
                       <button
                         onClick={(e) => {
                           e.stopPropagation()
                           handleEditClick(barber)
                         }}
-                        className="flex-1 px-3 py-2 bg-blue-500/20 text-blue-300 border border-blue-400/50 rounded hover:bg-blue-500/30 transition flex items-center justify-center gap-2 text-sm"
+                        className="flex-1 px-3 py-2 bg-blue-500/20 text-blue-300 border border-blue-400/50 rounded-[var(--ds-radius-sm)] hover:bg-blue-500/30 transition flex items-center justify-center gap-2 text-sm"
                       >
                         <Edit2 size={16} />
                         {t('staff.edit')}
@@ -479,14 +479,14 @@ export const Staff: React.FC = () => {
                           e.stopPropagation()
                           handleDelete(barber.id!)
                         }}
-                        className="flex-1 px-3 py-2 bg-red-500/20 text-red-300 border border-red-400/50 rounded hover:bg-red-500/30 transition flex items-center justify-center gap-2 text-sm"
+                        className="flex-1 px-3 py-2 bg-red-500/20 text-red-300 border border-red-400/50 rounded-[var(--ds-radius-sm)] hover:bg-red-500/30 transition flex items-center justify-center gap-2 text-sm"
                       >
                         <Trash2 size={16} />
                         {t('staff.delete')}
                       </button>
                     </div>
                   </div>
-                </GlassCard>
+                </Card>
               </motion.div>
             )
           })}
@@ -520,7 +520,7 @@ export const Staff: React.FC = () => {
               placeholder={t('staff.name_ph')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+              className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
             />
           </div>
 
@@ -531,7 +531,7 @@ export const Staff: React.FC = () => {
               placeholder={t('staff.phone_ph')}
               value={formData.phone}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
+              className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
             />
           </div>
 
@@ -542,7 +542,7 @@ export const Staff: React.FC = () => {
                 type="time"
                 value={formData.working_hours_start}
                 onChange={(e) => setFormData({ ...formData, working_hours_start: e.target.value })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white focus:outline-none focus:border-pink-500"
               />
             </div>
             <div>
@@ -551,7 +551,7 @@ export const Staff: React.FC = () => {
                 type="time"
                 value={formData.working_hours_end}
                 onChange={(e) => setFormData({ ...formData, working_hours_end: e.target.value })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white focus:outline-none focus:border-pink-500"
               />
             </div>
           </div>
@@ -564,10 +564,10 @@ export const Staff: React.FC = () => {
                   key={i}
                   type="button"
                   onClick={() => toggleDayOff(i)}
-                  className={`px-3 py-1.5 rounded text-xs font-semibold border transition ${
+                  className={`px-3 py-1.5 rounded-[var(--ds-radius-sm)] text-xs font-semibold border transition ${
                     formData.days_off.includes(i)
                       ? 'bg-amber-500/30 text-amber-300 border-amber-500/50'
-                      : 'bg-white/10 text-gray-300 border-white/20 hover:bg-white/15'
+                      : 'bg-[var(--ds-surface-raised)] text-gray-300 border-[var(--ds-border-strong)] hover:bg-white/15'
                   }`}
                 >
                   {label}
@@ -583,7 +583,7 @@ export const Staff: React.FC = () => {
                 type="date"
                 value={formData.vacation_start}
                 onChange={(e) => setFormData({ ...formData, vacation_start: e.target.value })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white focus:outline-none focus:border-pink-500"
               />
             </div>
             <div>
@@ -592,7 +592,7 @@ export const Staff: React.FC = () => {
                 type="date"
                 value={formData.vacation_end}
                 onChange={(e) => setFormData({ ...formData, vacation_end: e.target.value })}
-                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-pink-500"
+                className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white focus:outline-none focus:border-pink-500"
               />
             </div>
           </div>
@@ -600,7 +600,7 @@ export const Staff: React.FC = () => {
           <div className="flex gap-3 pt-4">
             <button
               onClick={handleSaveStaff}
-              className="flex-1 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700 text-black rounded-lg font-semibold hover:from-pink-700 hover:to-pink-800 transition"
+              className="ds-btn ds-btn--primary flex-1"
             >
               {editingBarberId ? t('staff.save_edits') : t('staff.add')}
             </button>
@@ -618,7 +618,7 @@ export const Staff: React.FC = () => {
                   vacation_end: '',
                 })
               }}
-              className="flex-1 px-4 py-2 bg-gray-600/50 text-gray-300 rounded-lg font-semibold hover:bg-gray-600 transition"
+              className="ds-btn ds-btn--secondary flex-1"
             >
               {t('staff.cancel')}
             </button>
@@ -640,25 +640,25 @@ export const Staff: React.FC = () => {
           <div className="space-y-6">
             {/* Doctor Summary */}
             <div className="grid grid-cols-3 gap-4">
-              <div className="bg-white/5 p-4 rounded-lg">
+              <div className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)]">
                 <p className="text-xs text-gray-400 mb-1">{t('staff.status')}</p>
                 <p className={`text-2xl font-bold ${selectedBarberForDetail.active ? 'text-green-400' : 'text-red-400'}`}>
                   {selectedBarberForDetail.active ? t('staff.active') : t('staff.inactive')}
                 </p>
               </div>
-              <div className="bg-white/5 p-4 rounded-lg">
+              <div className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)]">
                 <p className="text-xs text-gray-400 mb-1">{t('staff.ops_count')}</p>
                 <p className="text-2xl font-bold text-pink-400">{selectedDoctorTransactions.length}</p>
               </div>
-              <div className="bg-white/5 p-4 rounded-lg">
+              <div className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)]">
                 <p className="text-xs text-gray-400 mb-1">{t('staff.revenue_month', { month: selectedMonth })}</p>
                 <p className="text-2xl font-bold text-pink-400">{formatMoney(doctorMonthRevenue)}</p>
               </div>
             </div>
 
             {/* Doctor Information */}
-            <div className="bg-white/5 p-4 rounded-lg border border-white/10 space-y-2">
-              <h3 className="text-lg font-bold text-white mb-3">{t('staff.info_title')}</h3>
+            <div className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border)] space-y-2">
+              <h3 className="ds-section-title mb-3">{t('staff.info_title')}</h3>
               <div className="flex items-center justify-between">
                 <span className="text-gray-400 text-sm">{t('staff.phone')}</span>
                 <span className="text-white font-semibold">{selectedBarberForDetail.phone || '—'}</span>
@@ -694,7 +694,7 @@ export const Staff: React.FC = () => {
 
             {/* Appointment History */}
             <div>
-              <h3 className="text-lg font-bold text-white mb-4">{t('staff.history_title')}</h3>
+              <h3 className="ds-section-title mb-4">{t('staff.history_title')}</h3>
               {visibleDoctorHistory.length > 0 ? (
                 <div className="space-y-3 max-h-80 overflow-y-auto">
                   {visibleDoctorHistory.map((tx, idx) => {
@@ -708,7 +708,7 @@ export const Staff: React.FC = () => {
                       : tx.status || t('staff.st_completed')
 
                     return (
-                      <div key={tx.id || idx} className="bg-white/5 p-4 rounded-lg border border-white/10">
+                      <div key={tx.id || idx} className="bg-[var(--ds-surface-raised)] p-4 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border)]">
                         <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
                           <div className="flex items-center gap-2">
                             <Calendar size={16} className="text-pink-400" />
@@ -745,7 +745,7 @@ export const Staff: React.FC = () => {
                           )}
                         </div>
 
-                        <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                        <div className="flex items-center justify-between pt-2 border-t border-[var(--ds-border)]">
                           <span className="text-lg font-bold text-pink-400">{formatMoney(tx.total)}</span>
                           <div className="flex gap-2 flex-wrap">
                             <Badge label={paid ? t('staff.paid') : t('staff.unpaid')} variant={paid ? 'success' : 'danger'} size="sm" />
@@ -766,7 +766,7 @@ export const Staff: React.FC = () => {
               {selectedDoctorTransactions.length > historyLimit && (
                 <button
                   onClick={() => setHistoryLimit((prev) => prev + 20)}
-                  className="mt-3 w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-gray-300 text-sm hover:bg-white/10 transition"
+                  className="mt-3 w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] text-gray-300 text-sm hover:bg-white/20 transition"
                 >
                   {t('staff.load_more', { count: selectedDoctorTransactions.length - historyLimit })}
                 </button>
