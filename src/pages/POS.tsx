@@ -126,7 +126,7 @@ const CartQtyInput: React.FC<{ value: number; onCommit: (n: number) => void }> =
         setText(String(committed))
         onCommit(committed)
       }}
-      className="w-14 h-7 text-center bg-white/10 hover:bg-white/20 text-white font-bold text-sm rounded-lg focus:outline-none focus:ring-1 focus:ring-pink-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+      className="w-14 h-7 text-center bg-white/10 hover:bg-white/20 text-white font-bold text-sm rounded-[var(--ds-radius-sm)] focus:outline-none focus:ring-1 focus:ring-pink-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
     />
   )
 }
@@ -459,9 +459,9 @@ export const POS: React.FC = () => {
   return (
     <div className="h-screen app-shell overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="glass-dark border-b border-white/10 px-4 py-3 md:px-6 md:py-4 flex items-center justify-between z-20">
+      <div className="glass-dark border-b border-[var(--ds-border)] px-4 py-3 md:px-6 md:py-4 flex items-center justify-between z-20">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-white">💰 {t('pos.title')}</h1>
+          <h1 className="ds-page-title">💰 {t('pos.title')}</h1>
           <p className="text-xs text-gray-400 mt-1">
             {selectedClient ? `${selectedClient.name} ✓` : t('pos.no_client')}
           </p>
@@ -478,14 +478,14 @@ export const POS: React.FC = () => {
       {/* Main Content */}
       <div className="flex-1 overflow-hidden flex flex-col md:flex-row gap-0 md:gap-4 p-0 md:p-4">
         {/* Left: Services */}
-        <div className="flex-1 flex flex-col overflow-hidden md:rounded-lg md:border md:border-white/10 md:bg-white/5">
+        <div className="flex-1 flex flex-col overflow-hidden md:rounded-[var(--ds-radius-sm)] md:border md:border-[var(--ds-border)] md:bg-[var(--ds-surface-raised)]">
           {/* Client Selection Bar */}
-          <div className="px-4 py-3 md:px-6 md:py-4 border-b border-white/10 flex-shrink-0">
+          <div className="px-4 py-3 md:px-6 md:py-4 border-b border-[var(--ds-border)] flex-shrink-0">
             {selectedClient ? (
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="p-3 bg-gradient-to-r from-pink-400/10 to-sky-blue/10 border border-pink-500/30 rounded-lg"
+                className="p-3 bg-gradient-to-r from-pink-400/10 to-sky-blue/10 border border-pink-500/30 rounded-[var(--ds-radius-sm)]"
               >
                 <div className="flex items-center gap-3">
                   <div className="flex-1">
@@ -495,7 +495,7 @@ export const POS: React.FC = () => {
                   <motion.button
                     onClick={() => setSelectedClient(null)}
                     whileHover={{ scale: 1.1 }}
-                    className="p-2 hover:bg-red-500/20 rounded-lg text-red-400 transition"
+                    className="p-2 hover:bg-red-500/20 rounded-[var(--ds-radius-sm)] text-red-400 transition"
                   >
                     <X size={20} />
                   </motion.button>
@@ -527,7 +527,7 @@ export const POS: React.FC = () => {
               <motion.button
                 onClick={() => setShowClientSearch(true)}
                 whileHover={{ scale: 1.01 }}
-                className="w-full p-4 border-2 border-dashed border-pink-500/40 hover:border-pink-500 rounded-lg transition flex items-center justify-center gap-2 text-pink-400 font-bold text-center"
+                className="w-full p-4 border-2 border-dashed border-pink-500/40 hover:border-pink-500 rounded-[var(--ds-radius-sm)] transition flex items-center justify-center gap-2 text-pink-400 font-bold text-center"
               >
                 <Search size={20} />
                 <span>{t('pos.choose_client')}</span>
@@ -537,7 +537,7 @@ export const POS: React.FC = () => {
 
           {/* Services Grid */}
           <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
-            <h2 className="text-lg font-bold text-white sticky top-0 fade-top z-10">
+            <h2 className="ds-section-title sticky top-0 z-10 backdrop-blur-md bg-[var(--ds-surface-raised)] py-2">
               📋 {t('pos.services')}
             </h2>
 
@@ -601,7 +601,7 @@ export const POS: React.FC = () => {
                               }
                             }}
                             className={
-                              'w-full p-3 rounded-lg border cursor-pointer transition ' +
+                              'w-full p-3 rounded-[var(--ds-radius-sm)] border cursor-pointer transition ' +
                               (isPackage
                                 ? 'bg-gradient-to-r from-purple-500/20 to-pink-500/10 border-purple-500/40 hover:border-purple-500/70'
                                 : 'bg-gradient-to-r from-white/10 to-white/5 border-white/20 hover:border-pink-500/40 hover:bg-white/10')
@@ -651,7 +651,7 @@ export const POS: React.FC = () => {
                                       e.stopPropagation()
                                       setExpandedServiceId(isExpanded ? null : serviceId)
                                     }}
-                                    className="p-2 hover:bg-white/10 rounded-lg transition flex-shrink-0"
+                                    className="p-2 hover:bg-white/10 rounded-[var(--ds-radius-sm)] transition flex-shrink-0"
                                     aria-label={t('pos.show_options')}
                                   >
                                     {isExpanded ? (
@@ -668,7 +668,7 @@ export const POS: React.FC = () => {
                                     }}
                                     whileHover={{ scale: 1.05 }}
                                     whileTap={{ scale: 0.95 }}
-                                    className="px-3 py-1.5 bg-pink-600 hover:bg-pink-500 text-white text-sm font-bold rounded-lg transition flex-shrink-0"
+                                    className="px-3 py-1.5 bg-pink-600 hover:bg-pink-500 text-white text-sm font-bold rounded-[var(--ds-radius-sm)] transition flex-shrink-0"
                                   >
                                     + {t('pos.add')}
                                   </motion.button>
@@ -698,7 +698,7 @@ export const POS: React.FC = () => {
                                     onClick={() => addToCart(service, variant)}
                                     whileHover={{ scale: 1.02 }}
                                     whileTap={{ scale: 0.98 }}
-                                    className="w-full flex items-center justify-between p-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-pink-500/30 rounded transition text-left"
+                                    className="w-full flex items-center justify-between p-2 bg-[var(--ds-surface-raised)] hover:bg-white/10 border border-[var(--ds-border)] hover:border-pink-500/30 rounded transition text-left"
                                   >
                                     <div className="flex-1 min-w-0">
                                       <p className="text-white text-sm truncate">{variant.name}</p>
@@ -740,11 +740,11 @@ export const POS: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full md:w-96 flex flex-col bg-gradient-to-br from-white/10 to-white/5 border-t md:border-t-0 md:border border-white/10 rounded-t-2xl md:rounded-lg p-4 md:p-6 space-y-4 overflow-hidden"
+          className="w-full md:w-96 flex flex-col bg-gradient-to-br from-white/10 to-white/5 border-t md:border-t-0 md:border border-[var(--ds-border)] rounded-t-2xl md:rounded-[var(--ds-radius-sm)] p-4 md:p-6 space-y-4 overflow-hidden"
         >
           {/* Cart Header */}
-          <div className="flex items-center justify-between sticky top-0 fade-top -mx-4 md:-mx-6 px-4 md:px-6 py-2">
-            <h2 className="text-lg md:text-xl font-bold text-white">🛒 {t('pos.cart')}</h2>
+          <div className="flex items-center justify-between sticky top-0 -mx-4 md:-mx-6 px-4 md:px-6 py-2 backdrop-blur-md bg-[var(--ds-surface-raised)]">
+            <h2 className="ds-section-title">🛒 {t('pos.cart')}</h2>
             <span className="text-sm font-semibold bg-gradient-to-r from-pink-600 to-pink-700/20 text-pink-400 px-3 py-1 rounded-full">
               {t('pos.items', { count: cart.length })}
             </span>
@@ -768,7 +768,7 @@ export const POS: React.FC = () => {
                     initial={{ opacity: 0, x: 100 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -100 }}
-                    className="p-3 bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 transition"
+                    className="p-3 bg-[var(--ds-surface-raised)] hover:bg-white/10 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border)] transition"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
@@ -781,7 +781,7 @@ export const POS: React.FC = () => {
                         onClick={() => removeFromCart(item.key)}
                         whileHover={{ scale: 1.1 }}
                         whileTap={{ scale: 0.9 }}
-                        className="p-2 hover:bg-red-500/20 rounded-lg text-red-400 transition flex-shrink-0"
+                        className="p-2 hover:bg-red-500/20 rounded-[var(--ds-radius-sm)] text-red-400 transition flex-shrink-0"
                       >
                         <Trash2 size={18} />
                       </motion.button>
@@ -793,7 +793,7 @@ export const POS: React.FC = () => {
                       <motion.button
                         onClick={() => changeQty(item.key, 1)}
                         whileTap={{ scale: 0.9 }}
-                        className="w-7 h-7 flex items-center justify-center bg-pink-600/30 hover:bg-pink-600 text-white rounded-lg"
+                        className="w-7 h-7 flex items-center justify-center bg-pink-600/30 hover:bg-pink-600 text-white rounded-[var(--ds-radius-sm)]"
                       >
                         <Plus size={14} />
                       </motion.button>
@@ -805,7 +805,7 @@ export const POS: React.FC = () => {
                         onClick={() => changeQty(item.key, -1)}
                         whileTap={{ scale: 0.9 }}
                         disabled={item.quantity <= 1}
-                        className="w-7 h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-lg disabled:opacity-40"
+                        className="w-7 h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-[var(--ds-radius-sm)] disabled:opacity-40"
                       >
                         <Minus size={14} />
                       </motion.button>
@@ -821,9 +821,9 @@ export const POS: React.FC = () => {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="space-y-3 border-t border-white/10 pt-4 sticky bottom-0 fade-bottom -mx-4 md:-mx-6 px-4 md:px-6 py-4"
+              className="space-y-3 border-t border-[var(--ds-border)] pt-4 sticky bottom-0 -mx-4 md:-mx-6 px-4 md:px-6 py-4 backdrop-blur-md bg-[var(--ds-surface-raised)]"
             >
-              <div className="flex justify-between pt-2 border-t border-white/10">
+              <div className="flex justify-between pt-2 border-t border-[var(--ds-border)]">
                 <span className="text-white font-bold">{t('pos.total')}</span>
                 <span className="text-2xl font-bold text-pink-400">{total.toFixed(2)}</span>
               </div>
@@ -835,10 +835,10 @@ export const POS: React.FC = () => {
                   <motion.button
                     onClick={() => setMarkDoneNow(true)}
                     whileTap={{ scale: 0.97 }}
-                    className={`px-3 py-2.5 rounded-lg border text-sm font-semibold transition flex items-center justify-center gap-1.5 ${
+                    className={`px-3 py-2.5 rounded-[var(--ds-radius-sm)] border text-sm font-semibold transition flex items-center justify-center gap-1.5 ${
                       markDoneNow
                         ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 text-white border-emerald-500/50'
-                        : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
+                        : 'bg-[var(--ds-surface-raised)] text-gray-300 border-[var(--ds-border)] hover:bg-white/10'
                     }`}
                   >
                     🛠️ {t('pos.done_now')}
@@ -846,10 +846,10 @@ export const POS: React.FC = () => {
                   <motion.button
                     onClick={() => setMarkDoneNow(false)}
                     whileTap={{ scale: 0.97 }}
-                    className={`px-3 py-2.5 rounded-lg border text-sm font-semibold transition flex items-center justify-center gap-1.5 ${
+                    className={`px-3 py-2.5 rounded-[var(--ds-radius-sm)] border text-sm font-semibold transition flex items-center justify-center gap-1.5 ${
                       !markDoneNow
                         ? 'bg-gradient-to-r from-amber-600 to-amber-700 text-white border-amber-500/50'
-                        : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
+                        : 'bg-[var(--ds-surface-raised)] text-gray-300 border-[var(--ds-border)] hover:bg-white/10'
                     }`}
                   >
                     📅 {t('pos.later_credit')}
@@ -866,7 +866,7 @@ export const POS: React.FC = () => {
               <select
                 value={payment_method}
                 onChange={(e) => setpayment_method(e.target.value)}
-                className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white text-sm"
+                className="w-full px-3 py-2.5 bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] text-white text-sm"
               >
                 <option value="cash">💵 نقد</option>
                 <option value="card">💳 بطاقة</option>
@@ -880,7 +880,7 @@ export const POS: React.FC = () => {
                   const barber = barbers.find((b) => b.id === e.target.value)
                   setSelectedBarber(barber || null)
                 }}
-                className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white text-sm"
+                className="w-full px-3 py-2.5 bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] text-white text-sm"
               >
                 <option value="">اختر الطبيب (اختياري)</option>
                 {barbers.filter((b) => b.active).map((barber) => (
@@ -896,7 +896,7 @@ export const POS: React.FC = () => {
                 disabled={isCheckingOut || !selectedClient || cart.length === 0}
                 whileHover={!isCheckingOut && selectedClient ? { scale: 1.02, y: -2 } : {}}
                 whileTap={!isCheckingOut && selectedClient ? { scale: 0.98 } : {}}
-                className="w-full p-4 bg-gradient-to-r from-pink-600 to-pink-700 text-white font-bold text-base md:text-lg rounded-xl hover:shadow-2xl hover:shadow-pink-400/40 disabled:opacity-50 disabled:cursor-not-allowed transition transform"
+                className="ds-btn ds-btn--primary w-full p-4 text-base md:text-lg"
               >
                 {isCheckingOut ? (
                   <span className="flex items-center justify-center gap-2">
@@ -935,7 +935,7 @@ export const POS: React.FC = () => {
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.currentTarget.value)}
               autoFocus
-              className="w-full pl-4 pr-10 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500"
+              className="w-full pl-4 pr-10 py-3 bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500"
             />
           </div>
 
@@ -955,7 +955,7 @@ export const POS: React.FC = () => {
                       setSearchQuery('')
                     }}
                     whileHover={{ scale: 1.02, x: 8 }}
-                    className="w-full p-4 bg-white/5 hover:bg-gradient-to-r from-pink-600 to-pink-700/10 border border-white/10 hover:border-pink-500/30 rounded-lg text-left transition"
+                    className="w-full p-4 bg-[var(--ds-surface-raised)] hover:bg-gradient-to-r from-pink-600 to-pink-700/10 border border-[var(--ds-border)] hover:border-pink-500/30 rounded-[var(--ds-radius-sm)] text-left transition"
                   >
                     <p className="text-white font-semibold">{item.name}</p>
                     <p className="text-xs text-gray-400">📞 {item.phone}</p>
@@ -997,7 +997,7 @@ export const POS: React.FC = () => {
             {/* Paper size selector */}
             <div className="flex items-center justify-center gap-2">
               <span className="text-sm text-gray-400">حجم الورق:</span>
-              <div className="inline-flex rounded-lg border border-white/20 overflow-hidden">
+              <div className="inline-flex rounded-[var(--ds-radius-sm)] border border-white/20 overflow-hidden">
                 {(['80mm', '58mm'] as const).map((w) => (
                   <button
                     key={w}
@@ -1006,7 +1006,7 @@ export const POS: React.FC = () => {
                       localStorage.setItem('receiptPaperWidth', w)
                     }}
                     className={`px-4 py-1.5 text-sm font-bold transition ${
-                      paperWidth === w ? 'bg-pink-500 text-white' : 'bg-white/5 text-gray-300 hover:bg-white/10'
+                      paperWidth === w ? 'bg-pink-500 text-white' : 'bg-[var(--ds-surface-raised)] text-gray-300 hover:bg-white/10'
                     }`}
                   >
                     {w}
@@ -1016,7 +1016,7 @@ export const POS: React.FC = () => {
             </div>
 
             {/* Receipt Preview */}
-            <div className="bg-white text-black p-6 rounded-lg shadow-xl overflow-auto max-h-96" style={{ fontFamily: "'Cairo', Arial, sans-serif", direction: 'rtl' }}>
+            <div className="bg-white text-black p-6 rounded-[var(--ds-radius-sm)] shadow-xl overflow-auto max-h-96" style={{ fontFamily: "'Cairo', Arial, sans-serif", direction: 'rtl' }}>
               <ReceiptTemplate
                 ref={receiptRef}
                 transactionId={completedTransaction.transactionId}
@@ -1042,7 +1042,7 @@ export const POS: React.FC = () => {
                 onClick={handlePrint}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold rounded-lg hover:shadow-lg hover:shadow-blue-500/40 transition"
+                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold rounded-[var(--ds-radius-sm)] hover:shadow-lg hover:shadow-blue-500/40 transition"
               >
                 <Printer size={20} />
                 <span>طباعة الإيصال</span>
@@ -1055,7 +1055,7 @@ export const POS: React.FC = () => {
                 }}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-gradient-to-r from-pink-500 to-pink-600 text-white font-bold rounded-lg hover:shadow-lg hover:shadow-pink-500/40 transition"
+                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-gradient-to-r from-pink-500 to-pink-600 text-white font-bold rounded-[var(--ds-radius-sm)] hover:shadow-lg hover:shadow-pink-500/40 transition"
               >
                 <Check size={20} />
                 <span>معاملة جديدة</span>
@@ -1063,7 +1063,7 @@ export const POS: React.FC = () => {
             </div>
 
             {/* Info Text */}
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-center text-sm text-blue-900">
+            <div className="bg-blue-50 border border-blue-200 rounded-[var(--ds-radius-sm)] p-3 text-center text-sm text-blue-900">
               <p>
                 تم حفظ الإيصال بنجاح في السجلات
                 {completedTransaction.invoiceNo ? ` - رقم الفاتورة ${String(completedTransaction.invoiceNo)}` : ''}
