@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import toast from 'react-hot-toast'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
-import { GlassCard } from '../components/ui/GlassCard'
+import { Card } from '../components/ui/ds/Card'
 import { Skeleton, ActivityRowSkeleton } from '../components/skeletons'
 import {
   useDailyRecords,
@@ -281,12 +281,12 @@ export const DailyLogs: React.FC = () => {
     <div className="space-y-6">
       {/* Title */}
       <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-        <h1 className="text-3xl font-bold text-white">{t('dailylogs.title')}</h1>
+        <h1 className="ds-page-title">{t('dailylogs.title')}</h1>
         <p className="text-gray-400 text-sm mt-1">{getEgyptFormattedDate(new Date(selectedDate + 'T12:00:00'), i18n.language === 'ar' ? 'ar' : 'en')}</p>
       </motion.div>
 
       {/* KPI Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
         <KpiCard label={t('dailylogs.kpi_total_sales')} value={money(summary.totalSales)} icon={ShoppingCart} accent="text-emerald-400" />
         <KpiCard label={t('dailylogs.kpi_sale_count')} value={`${summary.saleCount}`} icon={Receipt} accent="text-teal-400" />
         <KpiCard label={t('dailylogs.kpi_collected')} value={money(summary.totalCollected)} icon={Wallet} accent="text-amber-400" />
@@ -296,7 +296,7 @@ export const DailyLogs: React.FC = () => {
       </div>
 
       {/* Controls: date + filters */}
-      <GlassCard animated={false} className="cursor-default">
+      <Card className="cursor-default">
         <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           <div className="flex items-center gap-2">
             <label className="text-gray-300 font-semibold whitespace-nowrap">{t('dailylogs.date_label')}</label>
@@ -304,7 +304,7 @@ export const DailyLogs: React.FC = () => {
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full sm:w-auto bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-gold-400/40"
+              className="w-full sm:w-auto bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] px-3 py-2 text-white focus:outline-none focus:border-gold-400/40"
             />
           </div>
 
@@ -314,16 +314,16 @@ export const DailyLogs: React.FC = () => {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('dailylogs.search_ph')}
-              className="w-full bg-white/5 border border-white/10 rounded-lg ps-10 px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-gold-400/40 text-sm"
+              className="w-full bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] ps-10 px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-gold-400/40 text-sm"
             />
           </div>
 
           <button
             onClick={() => setShowFilters((v) => !v)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg border text-sm transition ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-[var(--ds-radius-sm)] border text-sm transition ${
               showFilters || hasActiveFilters
                 ? 'bg-gold-400/20 border-gold-400/40 text-gold-400'
-                : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10'
+                : 'bg-[var(--ds-surface-raised)] border-[var(--ds-border)] text-gray-300 hover:bg-[var(--ds-surface-raised)]'
             }`}
           >
             <Filter size={16} />
@@ -340,14 +340,14 @@ export const DailyLogs: React.FC = () => {
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="pt-4 mt-4 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="pt-4 mt-4 border-t border-[var(--ds-border)] grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-gray-300 text-xs mb-1">{t('dailylogs.invoice_no')}</label>
                   <input
                     value={invoiceFilter}
                     onChange={(e) => setInvoiceFilter(e.target.value)}
                     placeholder={t('dailylogs.invoice_ph')}
-                    className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-gold-400/40 text-sm"
+                    className="w-full bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-gold-400/40 text-sm"
                   />
                 </div>
                 <div>
@@ -355,7 +355,7 @@ export const DailyLogs: React.FC = () => {
                   <select
                     value={doctorFilter}
                     onChange={(e) => setDoctorFilter(e.target.value)}
-                    className="w-full bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-gold-400/40 text-sm"
+                    className="w-full bg-slate-900 border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] px-3 py-2 text-white focus:outline-none focus:border-gold-400/40 text-sm"
                   >
                     <option value="">{t('dailylogs.tab_all')}</option>
                     {uniqueDoctors().map((d) => (
@@ -368,7 +368,7 @@ export const DailyLogs: React.FC = () => {
                   <select
                     value={paymentFilter}
                     onChange={(e) => setPaymentFilter(e.target.value)}
-                    className="w-full bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-gold-400/40 text-sm"
+                    className="w-full bg-slate-900 border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] px-3 py-2 text-white focus:outline-none focus:border-gold-400/40 text-sm"
                   >
                     <option value="">{t('dailylogs.tab_all')}</option>
                     <option value="cash">{t('dailylogs.cash')}</option>
@@ -379,7 +379,7 @@ export const DailyLogs: React.FC = () => {
                 {hasActiveFilters && (
                   <button
                     onClick={clearFilters}
-                    className="sm:col-span-3 flex items-center gap-2 px-3 py-2 rounded-lg text-red-400 text-sm hover:bg-red-500/10 w-fit"
+                    className="sm:col-span-3 flex items-center gap-2 px-3 py-2 rounded-[var(--ds-radius-sm)] text-red-400 text-sm hover:bg-red-500/10 w-fit"
                   >
                     <X size={14} /> {t('dailylogs.clear_filters')}
                   </button>
@@ -388,15 +388,15 @@ export const DailyLogs: React.FC = () => {
             </motion.div>
           )}
         </AnimatePresence>
-      </GlassCard>
+      </Card>
 
       {/* Error / loading */}
       {error && (
-        <div className="p-4 bg-red-500/15 border border-red-400/40 rounded-xl text-red-300 text-sm">{error}</div>
+        <div className="p-4 bg-red-500/15 border border-red-400/40 rounded-[var(--ds-radius-md)] text-red-300 text-sm">{error}</div>
       )}
 
       {/* Tabs */}
-      <div className="flex gap-1 overflow-x-auto pb-1 border-b border-white/10 scrollbar-none">
+      <div className="flex gap-1 overflow-x-auto pb-1 border-b border-[var(--ds-border)] scrollbar-none">
         {TABS.map((tab) => (
           <button
             key={tab.key}
@@ -409,7 +409,7 @@ export const DailyLogs: React.FC = () => {
           >
             <tab.icon size={16} className={activeTab === tab.key ? 'text-gold-400' : tab.accent} />
             {t(tab.label)}
-            <span className="text-xs bg-white/10 rounded-full px-2 py-0.5">
+            <span className="text-xs bg-[var(--ds-surface-raised)] rounded-full px-2 py-0.5">
               {countForTab(tab.key)}
             </span>
           </button>
@@ -666,8 +666,8 @@ export const DailyLogs: React.FC = () => {
       {/* Edit Sale Modal */}
       {editingSale && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 w-full max-w-md space-y-4">
-            <h3 className="text-white font-bold text-lg">{t('dailylogs.edit_sale')}</h3>
+          <div className="bg-slate-900 border border-[var(--ds-border)] rounded-[var(--ds-radius-lg)] p-6 w-full max-w-md space-y-4">
+            <h3 className="ds-section-title">{t('dailylogs.edit_sale')}</h3>
             <div>
               <label className="block text-sm text-gray-400 mb-1">{t('dailylogs.amount_total')}</label>
               <input
@@ -676,7 +676,7 @@ export const DailyLogs: React.FC = () => {
                 min="0"
                 value={editForm.total}
                 onChange={(e) => setEditForm({ ...editForm, total: e.target.value })}
-                className="w-full bg-white/10 text-white px-3 py-2 rounded-lg border border-white/20"
+                className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)]"
               />
             </div>
             <div>
@@ -684,7 +684,7 @@ export const DailyLogs: React.FC = () => {
               <select
                 value={editForm.payment_method}
                 onChange={(e) => setEditForm({ ...editForm, payment_method: e.target.value })}
-                className="w-full bg-white/10 text-white px-3 py-2 rounded-lg border border-white/20"
+                className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)]"
               >
                 <option value="cash">{t('dailylogs.cash_m')}</option>
                 <option value="card">{t('dailylogs.card')}</option>
@@ -697,20 +697,20 @@ export const DailyLogs: React.FC = () => {
                 type="text"
                 value={editForm.description}
                 onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                className="w-full bg-white/10 text-white px-3 py-2 rounded-lg border border-white/20"
+                className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)]"
               />
             </div>
             <div className="flex gap-3 pt-2">
               <button
                 onClick={saveEdit}
                 disabled={savingEdit}
-                className="flex-1 bg-blue-600 text-white py-2 rounded-lg font-semibold disabled:opacity-50"
+                className="flex-1 bg-blue-600 text-white py-2 rounded-[var(--ds-radius-sm)] font-semibold disabled:opacity-50"
               >
                 {savingEdit ? t('dailylogs.saving') : t('dailylogs.save')}
               </button>
               <button
                 onClick={() => setEditingSale(null)}
-                className="flex-1 bg-white/10 text-white py-2 rounded-lg font-semibold"
+                className="flex-1 bg-[var(--ds-surface-raised)] text-white py-2 rounded-[var(--ds-radius-sm)] font-semibold"
               >
                 {t('dailylogs.cancel')}
               </button>
@@ -774,9 +774,9 @@ function timeFromIso(iso?: string | null): string {
 
 function EmptyState({ text }: { text: string }) {
   return (
-    <GlassCard animated={false} className="cursor-default">
+    <Card className="cursor-default">
       <p className="text-center text-gray-400 py-10">{text}</p>
-    </GlassCard>
+    </Card>
   )
 }
 
@@ -792,15 +792,17 @@ function KpiCard({
   accent: string
 }) {
   return (
-    <GlassCard animated={false} className="cursor-default p-4 sm:p-5">
-      <div className="flex items-center gap-3">
-        <Icon size={22} className={accent} />
+    <Card className="cursor-default p-3 sm:p-4">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <Icon size={20} className={`${accent} shrink-0`} />
         <div className="min-w-0">
-          <p className="text-[11px] text-gray-400 truncate">{label}</p>
-          <p className="text-white font-bold text-lg truncate">{value}</p>
+          <p className="text-[11px] text-[var(--ds-text-muted)] truncate">{label}</p>
+          <p className="font-bold text-sm sm:text-base text-[var(--ds-text-strong)] tabular-nums whitespace-nowrap">
+            {value}
+          </p>
         </div>
       </div>
-    </GlassCard>
+    </Card>
   )
 }
 
@@ -836,9 +838,9 @@ function ActivityRow({
   const { t } = useTranslation()
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <GlassCard animated={false} onClick={onClick} className="cursor-pointer py-3.5 px-4 sm:px-6">
+      <Card onClick={onClick} className="cursor-pointer py-3.5 px-4 sm:px-6">
         <div className="flex items-center gap-3">
-          <div className={`w-11 h-11 rounded-xl bg-white/5 flex items-center justify-center shrink-0`}>
+          <div className={`w-11 h-11 rounded-[var(--ds-radius-md)] bg-[var(--ds-surface-raised)] flex items-center justify-center shrink-0`}>
             <Icon size={22} className={accent} />
           </div>
           <div className="flex-1 min-w-0">
@@ -867,14 +869,14 @@ function ActivityRow({
               <button
                 onClick={(e) => { e.stopPropagation(); onDelete() }}
                 title={t('dailylogs.delete')}
-                className="p-2 rounded-lg text-red-400 hover:bg-red-500/15 transition"
+                className="p-2 rounded-[var(--ds-radius-sm)] text-red-400 hover:bg-red-500/15 transition"
               >
                 <Trash2 size={18} />
               </button>
             )}
           </div>
         </div>
-      </GlassCard>
+      </Card>
     </motion.div>
   )
 }
@@ -912,7 +914,7 @@ function DetailPanel({
             onClick={onClose}
           />
           <motion.div
-            className={`fixed z-50 bg-slate-950 border-white/10 shadow-2xl ${
+            className={`fixed z-50 bg-slate-950 border-[var(--ds-border)] shadow-2xl ${
               isDrawer
                 ? 'inset-y-0 right-0 w-full max-w-lg border-l'
                 : 'inset-x-0 bottom-0 max-h-[92vh] rounded-t-3xl border-t overflow-y-auto'
@@ -924,8 +926,8 @@ function DetailPanel({
           >
             <div className="p-6">
               <div className="flex items-center justify-between mb-5">
-                <h2 className="text-xl font-bold text-white">{titleFor(detail.type, t)}</h2>
-                <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition">
+                <h2 className="ds-section-title">{titleFor(detail.type, t)}</h2>
+                <button onClick={onClose} className="p-2 hover:bg-[var(--ds-surface-raised)] rounded-full transition">
                   <X size={20} className="text-gray-400" />
                 </button>
               </div>
@@ -989,7 +991,7 @@ function SaleDetail({ tx, clientName, isAdmin, onEdit }: { tx: DailyTransaction;
         </Field>
       </div>
 
-      <div className="pt-4 border-t border-white/10">
+      <div className="pt-4 border-t border-[var(--ds-border)]">
         <p className="text-gray-300 font-semibold mb-3 flex items-center gap-2">
           <Package size={16} className="text-gold-400" /> {t('dailylogs.f_services')} ({lines.length})
         </p>
@@ -998,7 +1000,7 @@ function SaleDetail({ tx, clientName, isAdmin, onEdit }: { tx: DailyTransaction;
         ) : (
           <div className="space-y-2">
             {lines.map((l, i) => (
-              <div key={i} className="flex items-center justify-between bg-white/5 rounded-lg px-3 py-2">
+              <div key={i} className="flex items-center justify-between bg-[var(--ds-surface-raised)] rounded-[var(--ds-radius-sm)] px-3 py-2">
                 <div>
                   <p className="text-white font-medium">{l.service_name}</p>
                   <p className="text-[11px] text-gray-400">{t('dailylogs.unit_price')}: {money(l.unit_price)} · {t('dailylogs.type_label')}: {l.service_type === 'package' ? t('dailylogs.package') : t('dailylogs.service')}</p>
@@ -1013,7 +1015,7 @@ function SaleDetail({ tx, clientName, isAdmin, onEdit }: { tx: DailyTransaction;
         )}
       </div>
 
-      <div className="pt-4 border-t border-white/10 grid grid-cols-3 gap-4">
+      <div className="pt-4 border-t border-[var(--ds-border)] grid grid-cols-3 gap-4">
         <Field label="Subtotal">{money(tx.subtotal)}</Field>
         <Field label={t('dailylogs.f_discount')}><span className="text-red-400">- {money(tx.discount)}</span></Field>
         <Field label={t('dailylogs.f_total')}><span className="text-gold-400 font-bold">{money(tx.total)}</span></Field>
@@ -1021,7 +1023,7 @@ function SaleDetail({ tx, clientName, isAdmin, onEdit }: { tx: DailyTransaction;
       {isAdmin && onEdit && (
         <button
           onClick={() => onEdit(tx)}
-          className="w-full mt-4 py-2 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/30 font-semibold"
+          className="w-full mt-4 py-2 rounded-[var(--ds-radius-sm)] bg-blue-500/20 text-blue-300 border border-blue-500/30 font-semibold"
         >
           {t('dailylogs.edit_sale')}
         </button>
@@ -1051,11 +1053,11 @@ function VisitDetail({ visit, clientName }: { visit: DailyVisit; clientName: (id
       </div>
 
       {isConsumption && (
-        <div className="pt-4 border-t border-white/10">
+        <div className="pt-4 border-t border-[var(--ds-border)]">
           <p className="text-gray-300 font-semibold mb-3 flex items-center gap-2">
             <ArrowLeftRight size={16} className="text-sky-400" /> {t('dailylogs.balance_ba')}
           </p>
-          <div className="flex items-center justify-around bg-white/5 rounded-xl px-4 py-3">
+          <div className="flex items-center justify-around bg-[var(--ds-surface-raised)] rounded-[var(--ds-radius-md)] px-4 py-3">
             <div className="text-center">
               <p className="text-[11px] text-gray-500">{t('dailylogs.before')}</p>
               <p className="text-white font-bold text-xl">{visit.balance_before ?? '—'}</p>
@@ -1071,7 +1073,7 @@ function VisitDetail({ visit, clientName }: { visit: DailyVisit; clientName: (id
       )}
 
       {visit.notes && (
-        <div className="pt-4 border-t border-white/10">
+        <div className="pt-4 border-t border-[var(--ds-border)]">
           <Field label={t('dailylogs.f_notes')}>{visit.notes}</Field>
         </div>
       )}
@@ -1096,7 +1098,7 @@ function AdjustmentDetail({ adj, clientName }: { adj: DailyAdjustment; clientNam
         <Field label={t('dailylogs.f_date')}>{adj.created_at ? adj.created_at.slice(0, 16) : '—'}</Field>
       </div>
       {adj.reason && (
-        <div className="pt-4 border-t border-white/10">
+        <div className="pt-4 border-t border-[var(--ds-border)]">
           <Field label={t('dailylogs.f_reason')}>{adj.reason}</Field>
         </div>
       )}
