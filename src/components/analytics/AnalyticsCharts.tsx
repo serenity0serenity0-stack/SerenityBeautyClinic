@@ -196,12 +196,16 @@ export const PaymentSplitChart: React.FC<ChartProps> = ({ model, language }) => 
         <ul className="w-1/2 min-w-0 space-y-2">
           {rows.map((row, index) => (
             <li key={row.key} className="flex items-center justify-between gap-2 text-xs">
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: theme.palette[index % theme.palette.length] }}
-              />
-              <span className="min-w-0 truncate text-gray-300">{methodLabel(row.label)}</span>
-              <span className="shrink-0 font-semibold text-gray-200">{formatPercent(row.percent, language)}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: theme.palette[index % theme.palette.length] }}
+                />
+                <span className="min-w-0 truncate text-gray-300">{methodLabel(row.label)}</span>
+              </span>
+              <span className="shrink-0 font-semibold text-gray-200 tabular-nums">
+                {formatPercent(row.percent, language)}
+              </span>
             </li>
           ))}
         </ul>
