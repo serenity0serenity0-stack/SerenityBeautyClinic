@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatMoney as formatMoneyShared } from '../utils/formatCurrency'
 import { useQueryClient } from '@tanstack/react-query'
 import { GlassCard } from '../components/ui/GlassCard'
 import { Modal } from '../components/ui/Modal'
@@ -31,7 +32,7 @@ const lastDayOfMonth = (ym: string): string => {
 }
 
 export const Staff: React.FC = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { clinicId } = useAuth()
   const queryClient = useQueryClient()
   const { barbers, loading: barbersLoading, addBarber, updateBarber, deleteBarber } = useBarbers()
@@ -183,7 +184,7 @@ export const Staff: React.FC = () => {
     if (!barberToDelete) return
     try {
       await deleteBarber(barberToDelete)
-      toast.success('✅ تم حذف الطبيب بنجاح')
+      toast.success(t('staff.ok_deleted'))
     } catch (err) {
       toast.error(t('errors.database_error'))
     } finally {
@@ -194,7 +195,7 @@ export const Staff: React.FC = () => {
   const handleToggleActive = async (id: string, currentActive: boolean) => {
     try {
       await updateBarber(id, { active: !currentActive })
-      toast.success(!currentActive ? 'تم تفعيل الطبيب' : 'تم تعطيل الطبيب')
+      toast.success(!currentActive ? t('staff.ok_activated') : t('staff.ok_deactivated'))
     } catch (err) {
       toast.error(t('errors.database_error'))
     }
@@ -213,11 +214,7 @@ export const Staff: React.FC = () => {
     return t.service_type ? [t.service_type] : []
   }
 
-  const formatMoney = (amount: number): string =>
-    `${Number(amount || 0).toLocaleString('en-EG', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })} ج.م`
+  const formatMoney = (amount: number): string => formatMoneyShared(amount, i18n.language)
 
   const formatArabicDate = (date: string): string => {
     try {
@@ -236,7 +233,7 @@ export const Staff: React.FC = () => {
     if (parts.length < 2) return time || ''
     let hours = parseInt(parts[0], 10)
     if (isNaN(hours)) return time || ''
-    const suffix = hours >= 12 ? 'مساءً' : 'صباحاً'
+    const suffix = hours >= 12 ? t('staff.pm') : t('staff.am')
     hours = hours % 12 || 12
     return `${String(hours).padStart(2, '0')}:${parts[1]} ${suffix}`
   }
@@ -255,7 +252,7 @@ export const Staff: React.FC = () => {
     setIsModalOpen(true)
   }
 
-  const DAYS_LABELS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+  const DAYS_LABELS = [0, 1, 2, 3, 4, 5, 6].map((d) => t(`staff.day_${d}`))
 
   const toggleDayOff = (day: number) => {
     setFormData((prev) => ({
@@ -297,7 +294,7 @@ export const Staff: React.FC = () => {
 
       {/* Month Filter - totals reset at the start of each month */}
       <div className="flex items-center gap-3 flex-wrap">
-        <label className="text-sm text-gray-400">فلترة حسب الشهر</label>
+        <label className="text-sm text-gray-400">{t('staff.filter_month')}</label>
         <input
           type="month"
           value={selectedMonth}
@@ -305,7 +302,7 @@ export const Staff: React.FC = () => {
           className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-pink-400/40"
         />
         <span className="text-xs text-gray-500">
-          أرباح كل طبيب تُحسب من أول الشهر حتى نهايته ويُصفَّر الإجمالي مع بداية كل شهر
+          {t('staff.month_note')}
         </span>
       </div>
 
@@ -320,7 +317,7 @@ export const Staff: React.FC = () => {
                   {barbers.length}
                 </Skeleton>
               </div>
-              <p className="text-xs text-gray-500 mt-1">{activeBarbers} نشط</p>
+              <p className="text-xs text-gray-500 mt-1">{t('staff.active_count', { count: activeBarbers })}</p>
             </div>
             <Users size={40} className="text-pink-400" />
           </div>
@@ -329,7 +326,7 @@ export const Staff: React.FC = () => {
         <GlassCard className="bg-white/5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-gray-400 text-sm">أرباح الشهر</p>
+              <p className="text-gray-400 text-sm">{t('staff.month_revenue')}</p>
               <div className="text-3xl font-bold text-white mt-2">
                 <Skeleton loading={barbersLoading || transactionsLoading} skeleton={<KpiValueSkeleton />}>
                   {totalMonthlyRevenue.toLocaleString('en-US')}
@@ -344,7 +341,7 @@ export const Staff: React.FC = () => {
         <GlassCard className="bg-white/5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-gray-400 text-sm">عدد عمليات الشهر</p>
+              <p className="text-gray-400 text-sm">{t('staff.month_ops')}</p>
               <div className="text-3xl font-bold text-white mt-2">
                 <Skeleton loading={transactionsLoading} skeleton={<KpiValueSkeleton />}>
                   {monthTransactionCount}
@@ -369,12 +366,12 @@ export const Staff: React.FC = () => {
       {barbers.length === 0 ? (
         <GlassCard>
           <div className="text-center py-12">
-            <p className="text-gray-400">لا يوجد أطباء بعد</p>
+            <p className="text-gray-400">{t('staff.empty')}</p>
             <button
               onClick={openAddModal}
               className="mt-4 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700 text-black rounded-lg font-semibold hover:from-pink-700 hover:to-pink-800 transition"
             >
-              إضافة طبيب الآن
+              {t('staff.add_now')}
             </button>
           </div>
         </GlassCard>
@@ -413,12 +410,12 @@ export const Staff: React.FC = () => {
                         )}
                         {Array.isArray(barber.days_off) && barber.days_off.length > 0 && (
                           <p className="text-amber-400/80 text-xs mt-1">
-                            إجازة: {barber.days_off.map((d) => DAYS_LABELS[d]).filter(Boolean).join('، ')}
+                            {t('staff.day_off')} {barber.days_off.map((d) => DAYS_LABELS[d]).filter(Boolean).join(i18n.language === 'ar' ? '، ' : ', ')}
                           </p>
                         )}
                         {barber.vacation_start && barber.vacation_end && (
                           <p className="text-amber-400/80 text-xs mt-1">
-                            🏖 إجازة من {barber.vacation_start} إلى {barber.vacation_end}
+                            🏖 {t('staff.vacation_from_to', { from: barber.vacation_start, to: barber.vacation_end })}
                           </p>
                         )}
                       </div>
@@ -427,13 +424,13 @@ export const Staff: React.FC = () => {
                           e.stopPropagation()
                           handleToggleActive(barber.id!, barber.active)
                         }}
-                        title="اضغط لتبديل حالة الطبيب"
+                        title={t('staff.toggle_title')}
                         className={`px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap cursor-pointer transition hover:opacity-80 ${
                           barber.active 
                             ? 'bg-green-500/20 text-green-300'
                             : 'bg-red-500/20 text-red-300'
                         }`}>
-                        {barber.active ? 'نشط' : 'غير نشط'}
+                        {barber.active ? t('staff.active') : t('staff.inactive')}
                       </div>
                     </div>
 
@@ -441,25 +438,25 @@ export const Staff: React.FC = () => {
                     {!barber.active && (
                       <div className="bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-semibold rounded-lg px-3 py-2 flex items-center gap-2">
                         <UserX size={14} className="shrink-0" />
-                        هذا الطبيب غير نشط ولا يظهر في قائمة أطباء الكاشير
+                        {t('staff.inactive_note')}
                       </div>
                     )}
 
                     {/* Stats */}
                     <div className="space-y-3 border-t border-white/10 pt-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-gray-400 text-sm">عدد العملاء</span>
+                        <span className="text-gray-400 text-sm">{t('staff.clients_count')}</span>
                         <span className="text-white font-bold">{stats.clientCount}</span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-gray-400 text-sm">أرباح الشهر</span>
+                        <span className="text-gray-400 text-sm">{t('staff.month_revenue')}</span>
                         <span className="text-green-400 font-bold">
-                          {stats.monthlyRevenue.toLocaleString('ar-EG')} ج.م
+                          {formatMoneyShared(stats.monthlyRevenue, i18n.language)}
                         </span>
                       </div>
                       {stats.lastVisit && (
                         <div className="flex items-center justify-between">
-                          <span className="text-gray-400 text-sm">آخر عملية</span>
+                          <span className="text-gray-400 text-sm">{t('staff.last_op')}</span>
                           <span className="text-gray-300 text-sm">{stats.lastVisit}</span>
                         </div>
                       )}
@@ -475,7 +472,7 @@ export const Staff: React.FC = () => {
                         className="flex-1 px-3 py-2 bg-blue-500/20 text-blue-300 border border-blue-400/50 rounded hover:bg-blue-500/30 transition flex items-center justify-center gap-2 text-sm"
                       >
                         <Edit2 size={16} />
-                        تعديل
+                        {t('staff.edit')}
                       </button>
                       <button
                         onClick={(e) => {
@@ -485,7 +482,7 @@ export const Staff: React.FC = () => {
                         className="flex-1 px-3 py-2 bg-red-500/20 text-red-300 border border-red-400/50 rounded hover:bg-red-500/30 transition flex items-center justify-center gap-2 text-sm"
                       >
                         <Trash2 size={16} />
-                        حذف
+                        {t('staff.delete')}
                       </button>
                     </div>
                   </div>
@@ -513,14 +510,14 @@ export const Staff: React.FC = () => {
             vacation_end: '',
           })
         }}
-        title={editingBarberId ? 'تعديل الطبيب' : 'إضافة طبيب جديد'}
+        title={editingBarberId ? t('staff.edit_title') : t('staff.add_title')}
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm text-gray-300 mb-2">اسم الطبيب *</label>
+            <label className="block text-sm text-gray-300 mb-2">{t('staff.name')}</label>
             <input
               type="text"
-              placeholder="مثال: أحمد"
+              placeholder={t('staff.name_ph')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
@@ -528,10 +525,10 @@ export const Staff: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm text-gray-300 mb-2">رقم الهاتف</label>
+            <label className="block text-sm text-gray-300 mb-2">{t('staff.phone')}</label>
             <input
               type="tel"
-              placeholder="مثال: 01012345678"
+              placeholder={t('staff.phone_ph')}
               value={formData.phone}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
               className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-pink-500"
@@ -540,7 +537,7 @@ export const Staff: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm text-gray-300 mb-2">بداية العمل</label>
+              <label className="block text-sm text-gray-300 mb-2">{t('staff.start')}</label>
               <input
                 type="time"
                 value={formData.working_hours_start}
@@ -549,7 +546,7 @@ export const Staff: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-300 mb-2">نهاية العمل</label>
+              <label className="block text-sm text-gray-300 mb-2">{t('staff.end')}</label>
               <input
                 type="time"
                 value={formData.working_hours_end}
@@ -560,7 +557,7 @@ export const Staff: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm text-gray-300 mb-2">أيام الإجازة الأسبوعية</label>
+            <label className="block text-sm text-gray-300 mb-2">{t('staff.days_off')}</label>
             <div className="flex flex-wrap gap-2">
               {DAYS_LABELS.map((label, i) => (
                 <button
@@ -581,7 +578,7 @@ export const Staff: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm text-gray-300 mb-2">إجازة من</label>
+              <label className="block text-sm text-gray-300 mb-2">{t('staff.vac_start')}</label>
               <input
                 type="date"
                 value={formData.vacation_start}
@@ -590,7 +587,7 @@ export const Staff: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-300 mb-2">إجازة إلى</label>
+              <label className="block text-sm text-gray-300 mb-2">{t('staff.vac_end')}</label>
               <input
                 type="date"
                 value={formData.vacation_end}
@@ -605,7 +602,7 @@ export const Staff: React.FC = () => {
               onClick={handleSaveStaff}
               className="flex-1 px-4 py-2 bg-gradient-to-r from-pink-600 to-pink-700 text-black rounded-lg font-semibold hover:from-pink-700 hover:to-pink-800 transition"
             >
-              {editingBarberId ? 'حفظ التعديلات' : 'إضافة'}
+              {editingBarberId ? t('staff.save_edits') : t('staff.add')}
             </button>
             <button
               onClick={() => {
@@ -623,7 +620,7 @@ export const Staff: React.FC = () => {
               }}
               className="flex-1 px-4 py-2 bg-gray-600/50 text-gray-300 rounded-lg font-semibold hover:bg-gray-600 transition"
             >
-              إلغاء
+              {t('staff.cancel')}
             </button>
           </div>
         </div>
@@ -644,30 +641,30 @@ export const Staff: React.FC = () => {
             {/* Doctor Summary */}
             <div className="grid grid-cols-3 gap-4">
               <div className="bg-white/5 p-4 rounded-lg">
-                <p className="text-xs text-gray-400 mb-1">الحالة</p>
+                <p className="text-xs text-gray-400 mb-1">{t('staff.status')}</p>
                 <p className={`text-2xl font-bold ${selectedBarberForDetail.active ? 'text-green-400' : 'text-red-400'}`}>
-                  {selectedBarberForDetail.active ? 'نشط' : 'غير نشط'}
+                  {selectedBarberForDetail.active ? t('staff.active') : t('staff.inactive')}
                 </p>
               </div>
               <div className="bg-white/5 p-4 rounded-lg">
-                <p className="text-xs text-gray-400 mb-1">عدد العمليات</p>
+                <p className="text-xs text-gray-400 mb-1">{t('staff.ops_count')}</p>
                 <p className="text-2xl font-bold text-pink-400">{selectedDoctorTransactions.length}</p>
               </div>
               <div className="bg-white/5 p-4 rounded-lg">
-                <p className="text-xs text-gray-400 mb-1">أرباح {selectedMonth}</p>
+                <p className="text-xs text-gray-400 mb-1">{t('staff.revenue_month', { month: selectedMonth })}</p>
                 <p className="text-2xl font-bold text-pink-400">{formatMoney(doctorMonthRevenue)}</p>
               </div>
             </div>
 
             {/* Doctor Information */}
             <div className="bg-white/5 p-4 rounded-lg border border-white/10 space-y-2">
-              <h3 className="text-lg font-bold text-white mb-3">بيانات الطبيب</h3>
+              <h3 className="text-lg font-bold text-white mb-3">{t('staff.info_title')}</h3>
               <div className="flex items-center justify-between">
-                <span className="text-gray-400 text-sm">رقم الهاتف</span>
+                <span className="text-gray-400 text-sm">{t('staff.phone')}</span>
                 <span className="text-white font-semibold">{selectedBarberForDetail.phone || '—'}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-gray-400 text-sm">مواعيد العمل</span>
+                <span className="text-gray-400 text-sm">{t('staff.hours')}</span>
                 <span className="text-white font-semibold">
                   {selectedBarberForDetail.working_hours_start && selectedBarberForDetail.working_hours_end
                     ? `${selectedBarberForDetail.working_hours_start.slice(0, 5)} - ${selectedBarberForDetail.working_hours_end.slice(0, 5)}`
@@ -675,19 +672,19 @@ export const Staff: React.FC = () => {
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-gray-400 text-sm">أيام الإجازة</span>
+                <span className="text-gray-400 text-sm">{t('staff.days_off_label')}</span>
                 <span className="text-white font-semibold">
                   {Array.isArray(selectedBarberForDetail.days_off) && selectedBarberForDetail.days_off.length > 0
-                    ? selectedBarberForDetail.days_off.map((d: number) => DAYS_LABELS[d]).filter(Boolean).join('، ')
+                    ? selectedBarberForDetail.days_off.map((d: number) => DAYS_LABELS[d]).filter(Boolean).join(i18n.language === 'ar' ? '، ' : ', ')
                     : '—'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-gray-400 text-sm">إجازة من</span>
+                <span className="text-gray-400 text-sm">{t('staff.vac_start')}</span>
                 <span className="text-white font-semibold">{selectedBarberForDetail.vacation_start || '—'}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-gray-400 text-sm">إجازة إلى</span>
+                <span className="text-gray-400 text-sm">{t('staff.vac_end')}</span>
                 <span className="text-white font-semibold">{selectedBarberForDetail.vacation_end || '—'}</span>
               </div>
             </div>
@@ -697,36 +694,36 @@ export const Staff: React.FC = () => {
 
             {/* Appointment History */}
             <div>
-              <h3 className="text-lg font-bold text-white mb-4">سجل المواعيد</h3>
+              <h3 className="text-lg font-bold text-white mb-4">{t('staff.history_title')}</h3>
               {visibleDoctorHistory.length > 0 ? (
                 <div className="space-y-3 max-h-80 overflow-y-auto">
-                  {visibleDoctorHistory.map((t, idx) => {
-                    const serviceNames = getTransactionServiceNames(t)
-                    const patientName = t.client_name
-                    const paid = t.status !== 'pending'
+                  {visibleDoctorHistory.map((tx, idx) => {
+                    const serviceNames = getTransactionServiceNames(tx)
+                    const patientName = tx.client_name
+                    const paid = tx.status !== 'pending'
                     const bookingStatusLabel =
-                      t.status === 'completed' ? 'مكتملة'
-                      : t.status === 'pending' ? 'قيد الانتظار'
-                      : t.status === 'cancelled' ? 'ملغاة'
-                      : t.status || 'مكتملة'
+                      tx.status === 'completed' ? t('staff.st_completed')
+                      : tx.status === 'pending' ? t('staff.st_pending')
+                      : tx.status === 'cancelled' ? t('staff.st_cancelled')
+                      : tx.status || t('staff.st_completed')
 
                     return (
-                      <div key={t.id || idx} className="bg-white/5 p-4 rounded-lg border border-white/10">
+                      <div key={tx.id || idx} className="bg-white/5 p-4 rounded-lg border border-white/10">
                         <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
                           <div className="flex items-center gap-2">
                             <Calendar size={16} className="text-pink-400" />
-                            <span className="text-white font-semibold">{formatArabicDate(t.date)}</span>
+                            <span className="text-white font-semibold">{formatArabicDate(tx.date)}</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <Clock size={16} className="text-pink-400" />
-                            <span className="text-gray-300">{formatArabicTime(t.time)}</span>
+                            <span className="text-gray-300">{formatArabicTime(tx.time)}</span>
                           </div>
                         </div>
 
                         {patientName && (
                           <div className="flex items-center gap-2 text-sm mb-2">
                             <User size={14} className="text-pink-400" />
-                            <span className="text-gray-400">العميل:</span>
+                            <span className="text-gray-400">{t('staff.client')}</span>
                             <span className="text-white font-semibold">{patientName}</span>
                           </div>
                         )}
@@ -736,7 +733,7 @@ export const Staff: React.FC = () => {
                             <p className="text-sm text-gray-200">{serviceNames[0]}</p>
                           ) : serviceNames.length > 1 ? (
                             <>
-                              <p className="text-sm text-gray-200 font-semibold">{serviceNames.length} خدمات</p>
+                              <p className="text-sm text-gray-200 font-semibold">{t('staff.services_count', { count: serviceNames.length })}</p>
                               <ul className="mt-1 space-y-0.5">
                                 {serviceNames.map((s, i) => (
                                   <li key={i} className="text-sm text-gray-300">• {s}</li>
@@ -744,14 +741,14 @@ export const Staff: React.FC = () => {
                               </ul>
                             </>
                           ) : (
-                            <p className="text-sm text-gray-500">لا توجد خدمات</p>
+                            <p className="text-sm text-gray-500">{t('staff.no_services')}</p>
                           )}
                         </div>
 
                         <div className="flex items-center justify-between pt-2 border-t border-white/10">
-                          <span className="text-lg font-bold text-pink-400">{formatMoney(t.total)}</span>
+                          <span className="text-lg font-bold text-pink-400">{formatMoney(tx.total)}</span>
                           <div className="flex gap-2 flex-wrap">
-                            <Badge label={paid ? 'مدفوع' : 'غير مدفوع'} variant={paid ? 'success' : 'danger'} size="sm" />
+                            <Badge label={paid ? t('staff.paid') : t('staff.unpaid')} variant={paid ? 'success' : 'danger'} size="sm" />
                             <Badge label={bookingStatusLabel} variant="info" size="sm" />
                           </div>
                         </div>
@@ -761,7 +758,7 @@ export const Staff: React.FC = () => {
                 </div>
               ) : (
                 <div className="text-center py-8 text-gray-400">
-                  <p>لا يوجد سجل مواعيد بعد</p>
+                  <p>{t('staff.no_history')}</p>
                 </div>
               )}
 
@@ -771,7 +768,7 @@ export const Staff: React.FC = () => {
                   onClick={() => setHistoryLimit((prev) => prev + 20)}
                   className="mt-3 w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-gray-300 text-sm hover:bg-white/10 transition"
                 >
-                  عرض المزيد ({selectedDoctorTransactions.length - historyLimit} متبقي)
+                  {t('staff.load_more', { count: selectedDoctorTransactions.length - historyLimit })}
                 </button>
               )}
             </div>
@@ -784,10 +781,10 @@ export const Staff: React.FC = () => {
         isOpen={!!barberToDelete}
         onClose={() => setBarberToDelete(null)}
         onConfirm={handleConfirmDelete}
-        title="حذف الطبيب"
-        description="هل تريد حذف هذا الطبيب؟ سيتم إزالته من النظام ولا يمكن التراجع عن هذا الإجراء."
-        confirmText="حذف"
-        cancelText="إلغاء"
+        title={t('staff.delete_title')}
+        description={t('staff.delete_desc')}
+        confirmText={t('staff.delete')}
+        cancelText={t('staff.cancel')}
         variant="danger"
       />
     </div>
