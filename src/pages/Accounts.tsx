@@ -5,7 +5,7 @@ import { useServices } from '../db/hooks/useServices'
 import { supabase } from '../db/supabase'
 import { formatCurrency } from '../utils/formatCurrency'
 import { Search } from 'lucide-react'
-import { GlassCard } from '../components/ui/GlassCard'
+import { Card } from '../components/ui/ds/Card'
 
 const ADMIN_ID = '9bf6605a-db64-4024-9245-f23ef16cae37'
 
@@ -181,9 +181,9 @@ export const Accounts: React.FC = () => {
   if (!isAdmin) {
     return (
       <div className="min-h-screen py-6">
-        <GlassCard>
+        <Card>
           <p className="text-red-400">غير مصرح: هذه الصفحة متاحة للمدير فقط.</p>
-        </GlassCard>
+        </Card>
       </div>
     )
   }
@@ -192,7 +192,7 @@ export const Accounts: React.FC = () => {
 
   return (
     <div className="min-h-screen py-6 space-y-6">
-      <h1 className="text-2xl sm:text-3xl font-bold text-white">أكونتات</h1>
+      <h1 className="ds-page-title">أكونتات</h1>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -205,27 +205,27 @@ export const Accounts: React.FC = () => {
           { label: 'متوسط المعاملات لكل أكونت', value: (totalTx / (activeAccounts || accounts.length || 1)).toFixed(1) },
           { label: 'متوسط قيمة المعاملة', value: formatCurrency(totalValue / (totalTx || 1)) },
         ].map((c, i) => (
-          <GlassCard key={i}>
+          <Card key={i}>
             <p className="text-gray-400 text-xs mb-1">{c.label}</p>
             <p className="text-white font-bold text-lg">{c.value}</p>
-          </GlassCard>
+          </Card>
         ))}
       </div>
 
       {/* Filters */}
-      <GlassCard>
+      <Card>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
             <label className="block text-sm text-gray-400 mb-2">من تاريخ</label>
-            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full bg-white/10 text-white px-3 py-2 rounded-lg border border-white/20 text-sm" />
+            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm" />
           </div>
           <div>
             <label className="block text-sm text-gray-400 mb-2">إلى تاريخ</label>
-            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full bg-white/10 text-white px-3 py-2 rounded-lg border border-white/20 text-sm" />
+            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm" />
           </div>
           <div>
             <label className="block text-sm text-gray-400 mb-2">الحساب</label>
-            <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className="w-full bg-white/10 text-white px-3 py-2 rounded-lg border border-white/20 text-sm">
+            <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm">
               <option value="all">جميع الحسابات</option>
               {accounts.map((a) => (
                 <option key={a.auth_user_id} value={a.auth_user_id}>{a.name || a.email || a.auth_user_id.slice(0, 8)} ({a.role})</option>
@@ -234,7 +234,7 @@ export const Accounts: React.FC = () => {
           </div>
           <div>
             <label className="block text-sm text-gray-400 mb-2">الدور</label>
-            <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="w-full bg-white/10 text-white px-3 py-2 rounded-lg border border-white/20 text-sm">
+            <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="w-full bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm">
               <option value="all">جميع الأدوار</option>
               {[...new Set(accounts.map((a) => a.role).filter(Boolean))].map((r) => (
                 <option key={r} value={r as string}>{r}</option>
@@ -245,19 +245,19 @@ export const Accounts: React.FC = () => {
         <div className="flex items-center gap-3 mt-4">
           <div className="flex items-center gap-2 flex-1">
             <Search size={16} className="text-gray-400" />
-            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 bg-white/10 text-white px-3 py-2 rounded-lg border border-white/20 text-sm" placeholder="بحث عن حساب..." />
+            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 bg-[var(--ds-surface-raised)] text-white px-3 py-2 rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm" placeholder="بحث عن حساب..." />
           </div>
           <button
             onClick={() => { setDateFrom(monthStart); setDateTo(today); setAccountFilter('all'); setRoleFilter('all'); setSearch('') }}
-            className="px-4 py-2 bg-white/10 text-white rounded-lg border border-white/20 text-sm hover:bg-white/20"
+            className="px-4 py-2 bg-[var(--ds-surface-raised)] text-white rounded-[var(--ds-radius-sm)] border border-[var(--ds-border-strong)] text-sm hover:bg-white/20"
           >
             إعادة تعيين الفلاتر
           </button>
         </div>
-      </GlassCard>
+      </Card>
 
       {/* Accounts Summary Table */}
-      <GlassCard>
+      <Card>
         <h2 className="text-white font-bold mb-3">ملخص الأكونتات ({accountTotals.length})</h2>
         {accountTotals.length === 0 ? (
           <p className="text-gray-400">لا توجد بيانات</p>
@@ -265,7 +265,7 @@ export const Accounts: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/10 text-gray-400">
+                <tr className="border-b border-[var(--ds-border)] text-gray-400">
                   <th className="px-3 py-2 text-right">الحساب</th>
                   <th className="px-3 py-2 text-right">الدور</th>
                   <th className="px-3 py-2 text-right">عدد جلسات الدخول</th>
@@ -287,10 +287,10 @@ export const Accounts: React.FC = () => {
             </table>
           </div>
         )}
-      </GlassCard>
+      </Card>
 
       {/* Transaction Details */}
-      <GlassCard>
+      <Card>
         <h2 className="text-white font-bold mb-3">تفاصيل المعاملات ({filteredTx.length})</h2>
         {filteredTx.length === 0 ? (
           <p className="text-gray-400">لا توجد معاملات في هذا النطاق</p>
@@ -299,7 +299,7 @@ export const Accounts: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-white/10 text-gray-400">
+                  <tr className="border-b border-[var(--ds-border)] text-gray-400">
                     <th className="px-3 py-2 text-right">الحساب</th>
                     <th className="px-3 py-2 text-right">العميل</th>
                     <th className="px-3 py-2 text-right">الخدمة</th>
@@ -329,7 +329,7 @@ export const Accounts: React.FC = () => {
               <button
                 onClick={() => setPage(Math.max(0, page - 1))}
                 disabled={page <= 0}
-                className="px-3 py-1.5 bg-white/10 text-white rounded-lg disabled:opacity-40 text-sm"
+                className="px-3 py-1.5 bg-[var(--ds-surface-raised)] text-white rounded-[var(--ds-radius-sm)] disabled:opacity-40 text-sm"
               >
                 السابق
               </button>
@@ -339,14 +339,14 @@ export const Accounts: React.FC = () => {
               <button
                 onClick={() => setPage(Math.min(txTotalPages - 1, page + 1))}
                 disabled={page >= txTotalPages - 1}
-                className="px-3 py-1.5 bg-white/10 text-white rounded-lg disabled:opacity-40 text-sm"
+                className="px-3 py-1.5 bg-[var(--ds-surface-raised)] text-white rounded-[var(--ds-radius-sm)] disabled:opacity-40 text-sm"
               >
                 التالي
               </button>
             </div>
           </>
         )}
-      </GlassCard>
+      </Card>
     </div>
   )
 }
