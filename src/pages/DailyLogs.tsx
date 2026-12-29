@@ -15,6 +15,8 @@ import {
 } from '../db/hooks/useDailyRecords'
 import { getEgyptDateString, getEgyptFormattedDate } from '../utils/egyptTime'
 import { useAuth } from '../hooks/useAuth'
+import { useTranslation } from 'react-i18next'
+import { formatMoney } from '../utils/formatCurrency'
 import { useTransactions } from '../db/hooks/useTransactions'
 import {
   ShoppingCart,
@@ -52,24 +54,25 @@ interface TabDef {
 }
 
 const TABS: TabDef[] = [
-  { key: 'all', label: 'الكل', icon: ClipboardList, accent: 'text-white' },
-  { key: 'sales', label: 'المبيعات', icon: ShoppingCart, accent: 'text-emerald-400' },
-  { key: 'visits', label: 'الزيارات', icon: CalendarCheck, accent: 'text-cyan-400' },
-  { key: 'consumption', label: 'صرف الأرصدة', icon: Droplets, accent: 'text-sky-400' },
-  { key: 'payments', label: 'المدفوعات', icon: CreditCard, accent: 'text-amber-400' },
-  { key: 'invoices', label: 'الفواتير', icon: FileText, accent: 'text-violet-400' },
-  { key: 'adjustments', label: 'التعديلات', icon: Scale, accent: 'text-orange-400' },
+  { key: 'all', label: 'dailylogs.tab_all', icon: ClipboardList, accent: 'text-white' },
+  { key: 'sales', label: 'dailylogs.tab_sales', icon: ShoppingCart, accent: 'text-emerald-400' },
+  { key: 'visits', label: 'dailylogs.tab_visits', icon: CalendarCheck, accent: 'text-cyan-400' },
+  { key: 'consumption', label: 'dailylogs.tab_consumption', icon: Droplets, accent: 'text-sky-400' },
+  { key: 'payments', label: 'dailylogs.tab_payments', icon: CreditCard, accent: 'text-amber-400' },
+  { key: 'invoices', label: 'dailylogs.tab_invoices', icon: FileText, accent: 'text-violet-400' },
+  { key: 'adjustments', label: 'dailylogs.tab_adjustments', icon: Scale, accent: 'text-orange-400' },
 ]
 
 const PAYMENT_LABELS: Record<string, string> = {
-  cash: 'نقد',
-  card: 'بطاقة',
-  wallet: 'محفظة',
+  cash: 'dailylogs.cash',
+  card: 'dailylogs.card',
+  wallet: 'dailylogs.wallet',
 }
 
-const unitLabel = (l?: string | null) => l || 'جلسة'
+const unitLabel = (l: string | null | undefined, t: (k: string) => string) => l || t('dailylogs.session')
 
 export const DailyLogs: React.FC = () => {
+  const { t, i18n } = useTranslation()
   const [selectedDate, setSelectedDate] = useState(getEgyptDateString())
   const [activeTab, setActiveTab] = useState<TabKey>('all')
   const [search, setSearch] = useState('')
@@ -181,7 +184,7 @@ export const DailyLogs: React.FC = () => {
 
   const { fSales, fVisits, fConsumptions, fAdjustments, fInvoices, fPayments, summary } = filtered
 
-  const money = (n?: number | null) => `${(n ?? 0).toFixed(n ? n % 1 === 0 ? 0 : 2 : 0)} ج.م`
+  const money = (n?: number | null) => formatMoney(n ?? 0, i18n.language)
   const fmtTime = (t?: string | null) => (t ? t.slice(0, 5) : '—')
 
   // Build unified feed for "all" tab (filtered)
@@ -211,12 +214,12 @@ export const DailyLogs: React.FC = () => {
     setDeleting(true)
     try {
       await deleteRecord(pendingDelete.type, pendingDelete.id)
-      toast.success('✅ تم الحذف وعكس الرصيد')
+      toast.success(t('dailylogs.deleted_reversed'))
       setDetail(null)
       setPendingDelete(null)
       fetchRecords(selectedDate)
     } catch (err: any) {
-      toast.error(err?.message || 'حدث خطأ أثناء الحذف')
+      toast.error(err?.message || t('dailylogs.delete_error'))
       setPendingDelete(null)
     } finally {
       setDeleting(false)
@@ -234,11 +237,11 @@ export const DailyLogs: React.FC = () => {
         payment_method: editForm.payment_method as any,
         description: editForm.description,
       })
-      toast.success('تم تحديث المبيعة')
+      toast.success(t('dailylogs.sale_updated'))
       setEditingSale(null)
       fetchRecords(selectedDate)
     } catch (err: any) {
-      toast.error(err?.message || 'خطأ في التحديث')
+      toast.error(err?.message || t('dailylogs.update_error'))
     } finally {
       setSavingEdit(false)
     }
@@ -247,16 +250,16 @@ export const DailyLogs: React.FC = () => {
   const renderInvoicesTab = () => (
     <div className="space-y-3">
       {(fInvoices || []).length === 0 && (
-        <EmptyState text="لا توجد فواتير في هذا التاريخ" />
+        <EmptyState text={t('dailylogs.no_invoices')} />
       )}
       {(fInvoices || []).map((tx) => (
         <ActivityRow
           key={tx.id}
           icon={FileText}
           accent="text-violet-400"
-          badge="فاتورة"
+          badge={t('dailylogs.badge_invoice')}
           badgeClass="bg-violet-500/20 text-violet-300 border-violet-400/30"
-          title={tx.client_name || 'عميل'}
+          title={tx.client_name || t('dailylogs.client')}
           time={fmtTime(tx.time) || (tx.created_at ? new Date(tx.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '')}
           subtitle={invoiceLineSummary(tx.lines || [])}
           trailing={
@@ -265,7 +268,7 @@ export const DailyLogs: React.FC = () => {
               <p className="text-xs text-gray-400">#{tx.invoice_no}</p>
             </div>
           }
-          status={tx.is_completed === false ? 'غير مكتملة' : 'مكتملة'}
+          status={tx.is_completed === false ? t('dailylogs.status_incomplete') : t('dailylogs.status_complete')}
           statusOk={tx.is_completed !== false}
           onClick={() => setDetail({ type: 'invoice', tx })}
           onDelete={() => setPendingDelete({ type: 'transaction', id: tx.id })}
@@ -275,28 +278,28 @@ export const DailyLogs: React.FC = () => {
   )
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="space-y-6">
       {/* Title */}
       <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-        <h1 className="text-3xl font-bold text-white">سجلات اليوم</h1>
+        <h1 className="text-3xl font-bold text-white">{t('dailylogs.title')}</h1>
         <p className="text-gray-400 text-sm mt-1">{getEgyptFormattedDate(new Date(selectedDate + 'T12:00:00'))}</p>
       </motion.div>
 
       {/* KPI Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <KpiCard label="إجمالي المبيعات" value={money(summary.totalSales)} icon={ShoppingCart} accent="text-emerald-400" />
-        <KpiCard label="عدد عمليات البيع" value={`${summary.saleCount}`} icon={Receipt} accent="text-teal-400" />
-        <KpiCard label="إجمالي التحصيل" value={money(summary.totalCollected)} icon={Wallet} accent="text-amber-400" />
-        <KpiCard label="عدد الزيارات" value={`${summary.visitCount}`} icon={CalendarCheck} accent="text-cyan-400" />
-        <KpiCard label="الخدمات المنفذة" value={`${summary.servicesPerformed}`} icon={ListChecks} accent="text-sky-400" />
-        <KpiCard label="الجلسات المصروفة" value={`${summary.sessionsConsumed}`} icon={Droplets} accent="text-blue-400" />
+        <KpiCard label={t('dailylogs.kpi_total_sales')} value={money(summary.totalSales)} icon={ShoppingCart} accent="text-emerald-400" />
+        <KpiCard label={t('dailylogs.kpi_sale_count')} value={`${summary.saleCount}`} icon={Receipt} accent="text-teal-400" />
+        <KpiCard label={t('dailylogs.kpi_collected')} value={money(summary.totalCollected)} icon={Wallet} accent="text-amber-400" />
+        <KpiCard label={t('dailylogs.kpi_visit_count')} value={`${summary.visitCount}`} icon={CalendarCheck} accent="text-cyan-400" />
+        <KpiCard label={t('dailylogs.kpi_services')} value={`${summary.servicesPerformed}`} icon={ListChecks} accent="text-sky-400" />
+        <KpiCard label={t('dailylogs.kpi_sessions')} value={`${summary.sessionsConsumed}`} icon={Droplets} accent="text-blue-400" />
       </div>
 
       {/* Controls: date + filters */}
       <GlassCard animated={false} className="cursor-default">
         <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           <div className="flex items-center gap-2">
-            <label className="text-gray-300 font-semibold whitespace-nowrap">التاريخ:</label>
+            <label className="text-gray-300 font-semibold whitespace-nowrap">{t('dailylogs.date_label')}</label>
             <input
               type="date"
               value={selectedDate}
@@ -310,7 +313,7 @@ export const DailyLogs: React.FC = () => {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="بحث باسم العميل أو الهاتف..."
+              placeholder={t('dailylogs.search_ph')}
               className="w-full bg-white/5 border border-white/10 rounded-lg ps-10 px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-gold-400/40 text-sm"
             />
           </div>
@@ -324,7 +327,7 @@ export const DailyLogs: React.FC = () => {
             }`}
           >
             <Filter size={16} />
-            تصفية
+            {t('dailylogs.filter')}
             {hasActiveFilters && <span className="w-2 h-2 rounded-full bg-gold-400" />}
           </button>
         </div>
@@ -339,38 +342,38 @@ export const DailyLogs: React.FC = () => {
             >
               <div className="pt-4 mt-4 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-gray-300 text-xs mb-1">رقم الفاتورة</label>
+                  <label className="block text-gray-300 text-xs mb-1">{t('dailylogs.invoice_no')}</label>
                   <input
                     value={invoiceFilter}
                     onChange={(e) => setInvoiceFilter(e.target.value)}
-                    placeholder="مثال: 202609020021"
+                    placeholder={t('dailylogs.invoice_ph')}
                     className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-gold-400/40 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-gray-300 text-xs mb-1">الطبيب / الموظف</label>
+                  <label className="block text-gray-300 text-xs mb-1">{t('dailylogs.doctor_staff')}</label>
                   <select
                     value={doctorFilter}
                     onChange={(e) => setDoctorFilter(e.target.value)}
                     className="w-full bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-gold-400/40 text-sm"
                   >
-                    <option value="">الكل</option>
+                    <option value="">{t('dailylogs.tab_all')}</option>
                     {uniqueDoctors().map((d) => (
                       <option key={d} value={d}>{d}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-gray-300 text-xs mb-1">طريقة الدفع</label>
+                  <label className="block text-gray-300 text-xs mb-1">{t('dailylogs.payment_method')}</label>
                   <select
                     value={paymentFilter}
                     onChange={(e) => setPaymentFilter(e.target.value)}
                     className="w-full bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-gold-400/40 text-sm"
                   >
-                    <option value="">الكل</option>
-                    <option value="cash">نقد</option>
-                    <option value="card">بطاقة</option>
-                    <option value="wallet">محفظة</option>
+                    <option value="">{t('dailylogs.tab_all')}</option>
+                    <option value="cash">{t('dailylogs.cash')}</option>
+                    <option value="card">{t('dailylogs.card')}</option>
+                    <option value="wallet">{t('dailylogs.wallet')}</option>
                   </select>
                 </div>
                 {hasActiveFilters && (
@@ -378,7 +381,7 @@ export const DailyLogs: React.FC = () => {
                     onClick={clearFilters}
                     className="sm:col-span-3 flex items-center gap-2 px-3 py-2 rounded-lg text-red-400 text-sm hover:bg-red-500/10 w-fit"
                   >
-                    <X size={14} /> مسح كل الفلاتر
+                    <X size={14} /> {t('dailylogs.clear_filters')}
                   </button>
                 )}
               </div>
@@ -405,7 +408,7 @@ export const DailyLogs: React.FC = () => {
             }`}
           >
             <tab.icon size={16} className={activeTab === tab.key ? 'text-gold-400' : tab.accent} />
-            {tab.label}
+            {t(tab.label)}
             <span className="text-xs bg-white/10 rounded-full px-2 py-0.5">
               {countForTab(tab.key)}
             </span>
@@ -427,7 +430,7 @@ export const DailyLogs: React.FC = () => {
         <div>
           {activeTab === 'all' && (
             <div className="space-y-3">
-              {allItems.length === 0 && <EmptyState text="لا توجد أي نشاطات في هذا التاريخ" />}
+              {allItems.length === 0 && <EmptyState text={t('dailylogs.no_activity')} />}
               {allItems.map((item) => {
                 const [type, id] = item.key.split(':')
                 if (type === 'sale') {
@@ -438,9 +441,9 @@ export const DailyLogs: React.FC = () => {
                       key={item.key}
                       icon={ShoppingCart}
                       accent="text-emerald-400"
-                      badge="بيع"
+                      badge={t('dailylogs.badge_sale')}
                       badgeClass="bg-emerald-500/15 text-emerald-300 border-emerald-400/30"
-                      title={tx.client_name || 'عميل'}
+                      title={tx.client_name || t('dailylogs.client')}
                       time={fmtTime(tx.time) || timeFromIso(tx.created_at)}
                       subtitle={invoiceLineSummary(tx.lines || [])}
                       trailing={<p className="text-gold-400 font-bold">{money(tx.total)}</p>}
@@ -458,7 +461,7 @@ export const DailyLogs: React.FC = () => {
                       key={item.key}
                       icon={isConsumption ? Droplets : CalendarCheck}
                       accent={isConsumption ? 'text-sky-400' : 'text-cyan-400'}
-                      badge={isConsumption ? 'صرف رصيد' : 'زيارة'}
+                      badge={isConsumption ? t('dailylogs.badge_consumption') : t('dailylogs.badge_visit')}
                       badgeClass={
                         isConsumption
                           ? 'bg-sky-500/15 text-sky-300 border-sky-400/30'
@@ -466,17 +469,17 @@ export const DailyLogs: React.FC = () => {
                       }
                       title={clientName(v.client_id)}
                       time={fmtTime(v.visitTime) || v.start_time || timeFromIso(v.created_at)}
-                      subtitle={`${v.service_name || 'خدمة'} · ${v.quantity ?? 1} ${unitLabel(v.unit_label)}`}
+                      subtitle={`${v.service_name || t('dailylogs.service')} · ${v.quantity ?? 1} ${unitLabel(v.unit_label, t)}`}
                       trailing={
                         v.visit_type === 'consumption' ? (
                           <div className="text-left">
-                            <p className="text-sky-400 font-semibold text-sm">{v.quantity ?? 1} {unitLabel(v.unit_label)}</p>
+                            <p className="text-sky-400 font-semibold text-sm">{v.quantity ?? 1} {unitLabel(v.unit_label, t)}</p>
                             <p className="text-[11px] text-gray-500">
-                              رصيد: {v.balance_before ?? '—'} ← {v.balance_after ?? '—'}
+                              {t('dailylogs.balance_arrow')} {v.balance_before ?? '—'} ← {v.balance_after ?? '—'}
                             </p>
                           </div>
                         ) : (
-                          <p className="text-cyan-400 font-semibold text-sm">زيارة</p>
+                          <p className="text-cyan-400 font-semibold text-sm">{t('dailylogs.badge_visit')}</p>
                         )
                       }
                       onClick={() => setDetail({ type: isConsumption ? 'consumption' : 'visit', visit: v })}
@@ -491,11 +494,11 @@ export const DailyLogs: React.FC = () => {
                     key={item.key}
                     icon={Scale}
                     accent="text-orange-400"
-                    badge="تعديل"
+                    badge={t('dailylogs.badge_adjustment')}
                     badgeClass="bg-orange-500/15 text-orange-300 border-orange-400/30"
                     title={clientName(adj.client_id)}
                     time={fmtTime(adj.created_at ? adj.created_at.slice(11, 16) : '')}
-                    subtitle={`${adj.service_name || 'رصيد'} · ${adj.delta > 0 ? '+' : ''}${adj.delta}`}
+                    subtitle={`${adj.service_name || t('dailylogs.balance')} · ${adj.delta > 0 ? '+' : ''}${adj.delta}`}
                     trailing={
                       <p className={`font-bold ${adj.delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                         {adj.delta > 0 ? '+' : ''}{adj.delta}
@@ -510,19 +513,19 @@ export const DailyLogs: React.FC = () => {
 
           {activeTab === 'sales' && (
             <div className="space-y-3">
-              {fSales.length === 0 && <EmptyState text="لا توجد مبيعات في هذا التاريخ" />}
+              {fSales.length === 0 && <EmptyState text={t('dailylogs.no_sales')} />}
               {fSales.map((tx) => (
                 <ActivityRow
                   key={tx.id}
                   icon={ShoppingCart}
                   accent="text-emerald-400"
-                  badge="بيع"
+                  badge={t('dailylogs.badge_sale')}
                   badgeClass="bg-emerald-500/15 text-emerald-300 border-emerald-400/30"
-                  title={tx.client_name || 'عميل'}
+                  title={tx.client_name || t('dailylogs.client')}
                   time={fmtTime(tx.time) || timeFromIso(tx.created_at)}
                   subtitle={invoiceLineSummary(tx.lines || [])}
                   trailing={<p className="text-gold-400 font-bold">{money(tx.total)}</p>}
-                  status={tx.is_completed === false ? 'غير مكتملة' : undefined}
+                  status={tx.is_completed === false ? t('dailylogs.status_incomplete') : undefined}
                   statusOk={tx.is_completed !== false}
                   onClick={() => setDetail({ type: 'sale', tx })}
                   onDelete={() => setPendingDelete({ type: 'transaction', id: tx.id })}
@@ -533,7 +536,7 @@ export const DailyLogs: React.FC = () => {
 
           {activeTab === 'visits' && (
             <div className="space-y-3">
-              {fVisits.length === 0 && <EmptyState text="لا توجد زيارات في هذا التاريخ" />}
+              {fVisits.length === 0 && <EmptyState text={t('dailylogs.no_visits')} />}
               {fVisits.map((v) => {
                 const isConsumption = v.visit_type === 'consumption'
                 return (
@@ -541,7 +544,7 @@ export const DailyLogs: React.FC = () => {
                     key={v.id}
                     icon={isConsumption ? Droplets : CalendarCheck}
                     accent={isConsumption ? 'text-sky-400' : 'text-cyan-400'}
-                    badge={isConsumption ? 'صرف رصيد' : 'زيارة'}
+                    badge={isConsumption ? t('dailylogs.badge_consumption') : t('dailylogs.badge_visit')}
                     badgeClass={
                       isConsumption
                         ? 'bg-sky-500/15 text-sky-300 border-sky-400/30'
@@ -549,12 +552,12 @@ export const DailyLogs: React.FC = () => {
                     }
                     title={clientName(v.client_id)}
                     time={fmtTime(v.visitTime) || v.start_time || timeFromIso(v.created_at)}
-                    subtitle={`${v.service_name || 'خدمة'} · ${v.quantity ?? 1} ${unitLabel(v.unit_label)}`}
+                    subtitle={`${v.service_name || t('dailylogs.service')} · ${v.quantity ?? 1} ${unitLabel(v.unit_label, t)}`}
                     trailing={
                       isConsumption ? (
-                        <p className="text-sky-400 font-semibold text-sm">{v.quantity ?? 1} {unitLabel(v.unit_label)}</p>
+                        <p className="text-sky-400 font-semibold text-sm">{v.quantity ?? 1} {unitLabel(v.unit_label, t)}</p>
                       ) : (
-                        <p className="text-cyan-400 font-semibold text-sm">زيارة</p>
+                        <p className="text-cyan-400 font-semibold text-sm">{t('dailylogs.badge_visit')}</p>
                       )
                     }
                     doctor={v.doctor_name || undefined}
@@ -568,20 +571,20 @@ export const DailyLogs: React.FC = () => {
 
           {activeTab === 'consumption' && (
             <div className="space-y-3">
-              {fConsumptions.length === 0 && <EmptyState text="لا يوجد صرف أرصدة في هذا التاريخ" />}
+              {fConsumptions.length === 0 && <EmptyState text={t('dailylogs.no_consumption')} />}
               {fConsumptions.map((v) => (
                 <ActivityRow
                   key={v.id}
                   icon={Droplets}
                   accent="text-sky-400"
-                  badge="صرف رصيد"
+                  badge={t('dailylogs.badge_consumption')}
                   badgeClass="bg-sky-500/15 text-sky-300 border-sky-400/30"
                   title={clientName(v.client_id)}
                   time={fmtTime(v.visitTime) || v.start_time || timeFromIso(v.created_at)}
-                  subtitle={`${v.service_name || 'خدمة'} · ${v.quantity ?? 1} ${unitLabel(v.unit_label)}`}
+                  subtitle={`${v.service_name || t('dailylogs.service')} · ${v.quantity ?? 1} ${unitLabel(v.unit_label, t)}`}
                   trailing={
                     <div className="text-left">
-                      <p className="text-sky-400 font-semibold text-sm">{v.quantity ?? 1} {unitLabel(v.unit_label)}</p>
+                      <p className="text-sky-400 font-semibold text-sm">{v.quantity ?? 1} {unitLabel(v.unit_label, t)}</p>
                       <p className="text-[11px] text-gray-500">
                         {v.balance_before ?? '—'} ← {v.balance_after ?? '—'}
                       </p>
@@ -597,15 +600,15 @@ export const DailyLogs: React.FC = () => {
 
           {activeTab === 'payments' && (
             <div className="space-y-3">
-              {(fPayments || []).length === 0 && <EmptyState text="لا توجد مدفوعات في هذا التاريخ" />}
+              {(fPayments || []).length === 0 && <EmptyState text={t('dailylogs.no_payments')} />}
               {(fPayments || []).map((tx) => (
                 <ActivityRow
                   key={tx.id}
                   icon={CreditCard}
                   accent="text-amber-400"
-                  badge={PAYMENT_LABELS[tx.payment_method || 'cash'] || tx.payment_method || 'الدفع'}
+                  badge={t(PAYMENT_LABELS[tx.payment_method || 'cash']) || tx.payment_method || t('dailylogs.payment')}
                   badgeClass="bg-amber-500/15 text-amber-300 border-amber-400/30"
-                  title={tx.client_name || 'عميل'}
+                  title={tx.client_name || t('dailylogs.client')}
                   time={fmtTime(tx.time) || timeFromIso(tx.created_at)}
                   subtitle={invoiceLineSummary(tx.lines || [])}
                   trailing={<p className="text-gold-400 font-bold">{money(tx.total)}</p>}
@@ -620,17 +623,17 @@ export const DailyLogs: React.FC = () => {
 
           {activeTab === 'adjustments' && (
             <div className="space-y-3">
-              {fAdjustments.length === 0 && <EmptyState text="لا توجد تعديلات في هذا التاريخ" />}
+              {fAdjustments.length === 0 && <EmptyState text={t('dailylogs.no_adjustments')} />}
               {fAdjustments.map((adj) => (
                 <ActivityRow
                   key={adj.id}
                   icon={Scale}
                   accent="text-orange-400"
-                  badge="تعديل"
+                  badge={t('dailylogs.badge_adjustment')}
                   badgeClass="bg-orange-500/15 text-orange-300 border-orange-400/30"
                   title={clientName(adj.client_id)}
                   time={fmtTime(adj.created_at ? adj.created_at.slice(11, 16) : '')}
-                  subtitle={`${adj.service_name || 'رصيد'} · ${adj.delta > 0 ? 'إضافة' : 'خصم'}`}
+                  subtitle={`${adj.service_name || t('dailylogs.balance')} · ${adj.delta > 0 ? t('dailylogs.added') : t('dailylogs.deducted')}`}
                   trailing={
                     <p className={`font-bold ${adj.delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                       {adj.delta > 0 ? '+' : ''}{adj.delta}
@@ -652,11 +655,11 @@ export const DailyLogs: React.FC = () => {
         isOpen={!!pendingDelete}
         onClose={() => setPendingDelete(null)}
         onConfirm={confirmDelete}
-        title={'حذف السجل'}
-        description={'هل أنت متأكد من حذف هذا السجل؟'}
+        title={t('dailylogs.delete_title')}
+        description={t('dailylogs.delete_confirm')}
         variant="danger"
-        confirmText={'حذف'}
-        cancelText={'إلغاء'}
+        confirmText={t('dailylogs.delete')}
+        cancelText={t('dailylogs.cancel')}
         loading={deleting}
       />
 
@@ -664,9 +667,9 @@ export const DailyLogs: React.FC = () => {
       {editingSale && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 w-full max-w-md space-y-4">
-            <h3 className="text-white font-bold text-lg">تعديل المبيعة</h3>
+            <h3 className="text-white font-bold text-lg">{t('dailylogs.edit_sale')}</h3>
             <div>
-              <label className="block text-sm text-gray-400 mb-1">المبلغ (total)</label>
+              <label className="block text-sm text-gray-400 mb-1">{t('dailylogs.amount_total')}</label>
               <input
                 type="number"
                 step="0.01"
@@ -677,19 +680,19 @@ export const DailyLogs: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-400 mb-1">طريقة الدفع</label>
+              <label className="block text-sm text-gray-400 mb-1">{t('dailylogs.payment_method')}</label>
               <select
                 value={editForm.payment_method}
                 onChange={(e) => setEditForm({ ...editForm, payment_method: e.target.value })}
                 className="w-full bg-white/10 text-white px-3 py-2 rounded-lg border border-white/20"
               >
-                <option value="cash">نقداً</option>
-                <option value="card">بطاقة</option>
-                <option value="wallet">محفظة</option>
+                <option value="cash">{t('dailylogs.cash_m')}</option>
+                <option value="card">{t('dailylogs.card')}</option>
+                <option value="wallet">{t('dailylogs.wallet')}</option>
               </select>
             </div>
             <div>
-              <label className="block text-sm text-gray-400 mb-1">تفاصيل المبيعة</label>
+              <label className="block text-sm text-gray-400 mb-1">{t('dailylogs.sale_details')}</label>
               <input
                 type="text"
                 value={editForm.description}
@@ -703,13 +706,13 @@ export const DailyLogs: React.FC = () => {
                 disabled={savingEdit}
                 className="flex-1 bg-blue-600 text-white py-2 rounded-lg font-semibold disabled:opacity-50"
               >
-                {savingEdit ? 'جاري الحفظ...' : 'حفظ'}
+                {savingEdit ? t('dailylogs.saving') : t('dailylogs.save')}
               </button>
               <button
                 onClick={() => setEditingSale(null)}
                 className="flex-1 bg-white/10 text-white py-2 rounded-lg font-semibold"
               >
-                إلغاء
+                {t('dailylogs.cancel')}
               </button>
             </div>
           </div>
@@ -732,10 +735,10 @@ export const DailyLogs: React.FC = () => {
   }
 
   function clientName(id?: string | null): string {
-    if (!id) return 'عميل'
+    if (!id) return t('dailylogs.client')
     const fromTx = sales.find((x) => x.client_id === id)?.client_name
     if (fromTx) return fromTx
-    return clientNames[id] || 'عميل'
+    return clientNames[id] || t('dailylogs.client')
   }
 
   function uniqueDoctors(): string[] {
@@ -830,6 +833,7 @@ function ActivityRow({
   onClick?: () => void
   onDelete?: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
       <GlassCard animated={false} onClick={onClick} className="cursor-pointer py-3.5 px-4 sm:px-6">
@@ -862,7 +866,7 @@ function ActivityRow({
             {onDelete && (
               <button
                 onClick={(e) => { e.stopPropagation(); onDelete() }}
-                title="حذف"
+                title={t('dailylogs.delete')}
                 className="p-2 rounded-lg text-red-400 hover:bg-red-500/15 transition"
               >
                 <Trash2 size={18} />
@@ -892,6 +896,7 @@ function DetailPanel({
   isAdmin?: boolean
   onEditSale?: (tx: DailyTransaction) => void
 }) {
+  const { t } = useTranslation()
   if (!detail) return null
   const isDrawer = typeof window !== 'undefined' && window.innerWidth >= 1024
 
@@ -919,7 +924,7 @@ function DetailPanel({
           >
             <div className="p-6">
               <div className="flex items-center justify-between mb-5">
-                <h2 className="text-xl font-bold text-white">{titleFor(detail.type)}</h2>
+                <h2 className="text-xl font-bold text-white">{titleFor(detail.type, t)}</h2>
                 <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition">
                   <X size={20} className="text-gray-400" />
                 </button>
@@ -938,14 +943,14 @@ function DetailPanel({
   )
 }
 
-function titleFor(type: ActivityType): string {
+function titleFor(type: ActivityType, t: (k: string) => string): string {
   switch (type) {
-    case 'sale': return 'تفاصيل المبيعة'
-    case 'visit': return 'تفاصيل الزيارة'
-    case 'consumption': return 'تفاصيل صرف الرصيد'
-    case 'payment': return 'تفاصيل الدفعة'
-    case 'invoice': return 'تفاصيل الفاتورة'
-    case 'adjustment': return 'تفاصيل التعديل'
+    case 'sale': return t('dailylogs.sale_details')
+    case 'visit': return t('dailylogs.details_visit')
+    case 'consumption': return t('dailylogs.details_consumption')
+    case 'payment': return t('dailylogs.details_payment')
+    case 'invoice': return t('dailylogs.details_invoice')
+    case 'adjustment': return t('dailylogs.details_adjustment')
   }
 }
 
@@ -959,46 +964,48 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function SaleDetail({ tx, clientName, isAdmin, onEdit }: { tx: DailyTransaction; clientName: (id?: string | null) => string; isAdmin?: boolean; onEdit?: (tx: DailyTransaction) => void }) {
+  const { t, i18n } = useTranslation()
+  const money = (n?: number | null) => formatMoney(n ?? 0, i18n.language)
   const lines = tx.lines || []
   return (
     <>
       <div className="grid grid-cols-2 gap-4">
-        <Field label="العميل"><span className="flex items-center gap-1"><User size={14} />{clientName(tx.client_id) || tx.client_name}</span></Field>
-        <Field label="الهاتف"><span className="flex items-center gap-1"><Phone size={14} />{tx.client_phone || '—'}</span></Field>
-        <Field label="التاريخ"><span className="flex items-center gap-1"><CalendarCheck size={14} />{tx.date}</span></Field>
-        <Field label="الوقت"><span className="flex items-center gap-1"><Clock size={14} />{tx.time || '—'}</span></Field>
-        <Field label="الكاشير / الموظف"><span className="flex items-center gap-1"><User size={14} />{tx.description || '—'}</span></Field>
-        <Field label="الطبيب">{tx.barber_name || '—'}</Field>
-        <Field label="رقم الفاتورة"><span className="flex items-center gap-1"><Hash size={14} />{tx.invoice_no || '—'}</span></Field>
-        <Field label="رقم العملية">{tx.visit_number || '—'}</Field>
-        <Field label="طريقة الدفع">{PAYMENT_LABELS[tx.payment_method || 'cash'] || tx.payment_method || '—'}</Field>
-        <Field label="الحالة">
+        <Field label={t('dailylogs.f_client')}><span className="flex items-center gap-1"><User size={14} />{clientName(tx.client_id) || tx.client_name}</span></Field>
+        <Field label={t('dailylogs.f_phone')}><span className="flex items-center gap-1"><Phone size={14} />{tx.client_phone || '—'}</span></Field>
+        <Field label={t('dailylogs.f_date')}><span className="flex items-center gap-1"><CalendarCheck size={14} />{tx.date}</span></Field>
+        <Field label={t('dailylogs.f_time')}><span className="flex items-center gap-1"><Clock size={14} />{tx.time || '—'}</span></Field>
+        <Field label={t('dailylogs.f_cashier')}><span className="flex items-center gap-1"><User size={14} />{tx.description || '—'}</span></Field>
+        <Field label={t('dailylogs.f_doctor')}>{tx.barber_name || '—'}</Field>
+        <Field label={t('dailylogs.invoice_no')}><span className="flex items-center gap-1"><Hash size={14} />{tx.invoice_no || '—'}</span></Field>
+        <Field label={t('dailylogs.f_tx_no')}>{tx.visit_number || '—'}</Field>
+        <Field label={t('dailylogs.payment_method')}>{t(PAYMENT_LABELS[tx.payment_method || 'cash']) || tx.payment_method || '—'}</Field>
+        <Field label={t('dailylogs.f_status')}>
           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border ${
             tx.is_completed === false ? 'bg-amber-500/15 text-amber-300 border-amber-400/30' : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
           }`}>
             {tx.is_completed === false ? <XCircle size={12} /> : <CheckCircle2 size={12} />}
-            {tx.is_completed === false ? 'غير مكتملة' : 'مكتملة'}
+            {tx.is_completed === false ? t('dailylogs.status_incomplete') : t('dailylogs.status_complete')}
           </span>
         </Field>
       </div>
 
       <div className="pt-4 border-t border-white/10">
         <p className="text-gray-300 font-semibold mb-3 flex items-center gap-2">
-          <Package size={16} className="text-gold-400" /> الخدمات ({lines.length})
+          <Package size={16} className="text-gold-400" /> {t('dailylogs.f_services')} ({lines.length})
         </p>
         {lines.length === 0 ? (
-          <p className="text-gray-500 text-sm">لا توجد عناصر مفصلة</p>
+          <p className="text-gray-500 text-sm">{t('dailylogs.no_lines')}</p>
         ) : (
           <div className="space-y-2">
             {lines.map((l, i) => (
               <div key={i} className="flex items-center justify-between bg-white/5 rounded-lg px-3 py-2">
                 <div>
                   <p className="text-white font-medium">{l.service_name}</p>
-                  <p className="text-[11px] text-gray-400">سعر الوحدة: {money(l.unit_price)} · نوع: {l.service_type === 'package' ? 'باقة' : 'خدمة'}</p>
+                  <p className="text-[11px] text-gray-400">{t('dailylogs.unit_price')}: {money(l.unit_price)} · {t('dailylogs.type_label')}: {l.service_type === 'package' ? t('dailylogs.package') : t('dailylogs.service')}</p>
                 </div>
                 <div className="text-left">
                   <p className="text-gold-400 font-semibold">{l.quantity} × {money(l.unit_price)}</p>
-                  <p className="text-xs text-gray-400">المجموع: {money(l.line_total)}</p>
+                  <p className="text-xs text-gray-400">{t('dailylogs.f_total')}: {money(l.line_total)}</p>
                 </div>
               </div>
             ))}
@@ -1008,15 +1015,15 @@ function SaleDetail({ tx, clientName, isAdmin, onEdit }: { tx: DailyTransaction;
 
       <div className="pt-4 border-t border-white/10 grid grid-cols-3 gap-4">
         <Field label="Subtotal">{money(tx.subtotal)}</Field>
-        <Field label="الخصم"><span className="text-red-400">- {money(tx.discount)}</span></Field>
-        <Field label="الإجمالي"><span className="text-gold-400 font-bold">{money(tx.total)}</span></Field>
+        <Field label={t('dailylogs.f_discount')}><span className="text-red-400">- {money(tx.discount)}</span></Field>
+        <Field label={t('dailylogs.f_total')}><span className="text-gold-400 font-bold">{money(tx.total)}</span></Field>
       </div>
       {isAdmin && onEdit && (
         <button
           onClick={() => onEdit(tx)}
           className="w-full mt-4 py-2 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/30 font-semibold"
         >
-          تعديل المبيعة
+          {t('dailylogs.edit_sale')}
         </button>
       )}
     </>
@@ -1024,47 +1031,48 @@ function SaleDetail({ tx, clientName, isAdmin, onEdit }: { tx: DailyTransaction;
 }
 
 function VisitDetail({ visit, clientName }: { visit: DailyVisit; clientName: (id?: string | null) => string }) {
+  const { t } = useTranslation()
   const isConsumption = visit.visit_type === 'consumption'
   return (
     <>
       <div className="grid grid-cols-2 gap-4">
-        <Field label="العميل">{clientName(visit.client_id)}</Field>
-        <Field label="نوع النشاط">{isConsumption ? 'صرف رصيد / استخدام خدمة' : 'زيارة'}</Field>
-        <Field label="الخدمة">{visit.service_name || '—'}</Field>
-        <Field label="الوحدة">{unitLabel(visit.unit_label)}</Field>
-        <Field label="الكمية المستهلكة">{visit.quantity ?? 0}</Field>
-        <Field label="تاريخ الزيارة">{visit.visit_date || '—'}</Field>
-        <Field label="وقت البداية">{visit.start_time || visit.visitTime || '—'}</Field>
-        <Field label="وقت النهاية">{visit.end_time || '—'}</Field>
-        <Field label="الطبيب">{visit.doctor_name || '—'}</Field>
-        <Field label="الموظف">{visit.employee_name || '—'}</Field>
-        <Field label="رقم الزيارة">{visit.visit_number || '—'}</Field>
-        <Field label="رقم الحجز">{visit.booking_id || '—'}</Field>
+        <Field label={t('dailylogs.f_client')}>{clientName(visit.client_id)}</Field>
+        <Field label={t('dailylogs.activity_type')}>{isConsumption ? t('dailylogs.activity_consumption') : t('dailylogs.badge_visit')}</Field>
+        <Field label={t('dailylogs.f_service')}>{visit.service_name || '—'}</Field>
+        <Field label={t('dailylogs.f_unit')}>{unitLabel(visit.unit_label, t)}</Field>
+        <Field label={t('dailylogs.qty_used')}>{visit.quantity ?? 0}</Field>
+        <Field label={t('dailylogs.f_visit_date')}>{visit.visit_date || '—'}</Field>
+        <Field label={t('dailylogs.start_time')}>{visit.start_time || visit.visitTime || '—'}</Field>
+        <Field label={t('dailylogs.end_time')}>{visit.end_time || '—'}</Field>
+        <Field label={t('dailylogs.f_doctor')}>{visit.doctor_name || '—'}</Field>
+        <Field label={t('dailylogs.f_staff')}>{visit.employee_name || '—'}</Field>
+        <Field label={t('dailylogs.f_visit_no')}>{visit.visit_number || '—'}</Field>
+        <Field label={t('dailylogs.f_booking_no')}>{visit.booking_id || '—'}</Field>
       </div>
 
       {isConsumption && (
         <div className="pt-4 border-t border-white/10">
           <p className="text-gray-300 font-semibold mb-3 flex items-center gap-2">
-            <ArrowLeftRight size={16} className="text-sky-400" /> الرصيد قبل / بعد
+            <ArrowLeftRight size={16} className="text-sky-400" /> {t('dailylogs.balance_ba')}
           </p>
           <div className="flex items-center justify-around bg-white/5 rounded-xl px-4 py-3">
             <div className="text-center">
-              <p className="text-[11px] text-gray-500">قبل</p>
+              <p className="text-[11px] text-gray-500">{t('dailylogs.before')}</p>
               <p className="text-white font-bold text-xl">{visit.balance_before ?? '—'}</p>
             </div>
             <ArrowLeftRight className="text-gold-400" />
             <div className="text-center">
-              <p className="text-[11px] text-gray-500">بعد</p>
+              <p className="text-[11px] text-gray-500">{t('dailylogs.after')}</p>
               <p className="text-sky-400 font-bold text-xl">{visit.balance_after ?? '—'}</p>
             </div>
           </div>
-          <p className="text-[11px] text-gray-500 mt-2">مرجع الشراء: {visit.purchase_id || '—'}</p>
+          <p className="text-[11px] text-gray-500 mt-2">{t('dailylogs.purchase_ref')}: {visit.purchase_id || '—'}</p>
         </div>
       )}
 
       {visit.notes && (
         <div className="pt-4 border-t border-white/10">
-          <Field label="ملاحظات">{visit.notes}</Field>
+          <Field label={t('dailylogs.f_notes')}>{visit.notes}</Field>
         </div>
       )}
     </>
@@ -1072,31 +1080,28 @@ function VisitDetail({ visit, clientName }: { visit: DailyVisit; clientName: (id
 }
 
 function AdjustmentDetail({ adj, clientName }: { adj: DailyAdjustment; clientName: (id?: string | null) => string }) {
+  const { t } = useTranslation()
   return (
     <>
       <div className="grid grid-cols-2 gap-4">
-        <Field label="العميل">{clientName(adj.client_id)}</Field>
-        <Field label="الخدمة">{adj.service_name || '—'}</Field>
-        <Field label="الوحدة">{unitLabel(adj.unit_label)}</Field>
-        <Field label="القيمة">
+        <Field label={t('dailylogs.f_client')}>{clientName(adj.client_id)}</Field>
+        <Field label={t('dailylogs.f_service')}>{adj.service_name || '—'}</Field>
+        <Field label={t('dailylogs.f_unit')}>{unitLabel(adj.unit_label, t)}</Field>
+        <Field label={t('dailylogs.f_value')}>
           <span className={`font-bold ${adj.delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-            {adj.delta > 0 ? '+' : ''}{adj.delta} {unitLabel(adj.unit_label)}
+            {adj.delta > 0 ? '+' : ''}{adj.delta} {unitLabel(adj.unit_label, t)}
           </span>
         </Field>
-        <Field label="الاتجاه">{adj.delta > 0 ? 'إضافة إلى الرصيد' : 'خصم من الرصيد'}</Field>
-        <Field label="التاريخ">{adj.created_at ? adj.created_at.slice(0, 16) : '—'}</Field>
+        <Field label={t('dailylogs.f_direction')}>{adj.delta > 0 ? t('dailylogs.added_to_balance') : t('dailylogs.deducted_from_balance')}</Field>
+        <Field label={t('dailylogs.f_date')}>{adj.created_at ? adj.created_at.slice(0, 16) : '—'}</Field>
       </div>
       {adj.reason && (
         <div className="pt-4 border-t border-white/10">
-          <Field label="السبب">{adj.reason}</Field>
+          <Field label={t('dailylogs.f_reason')}>{adj.reason}</Field>
         </div>
       )}
     </>
   )
 }
 
-function money(n?: number | null): string {
-  if (n === null || n === undefined || isNaN(n)) return '0 ج.م'
-  const v = Math.round(n * 100) / 100
-  return `${v} ج.م`
-}
+
