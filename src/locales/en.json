@@ -392,7 +392,7 @@
     "expectedWait": "Expected Wait",
     "expectedTime": "Expected Time",
     "completionTime": "Completion Time",
-    "minute": "minute",
+    "minute": "min",
     "currentTime": "Current Time",
     "queue": "Queue",
     "wait": "Wait",
