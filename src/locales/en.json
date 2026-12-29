@@ -159,7 +159,6 @@
     "birthday": "Birthday",
     "notes": "Notes",
     "favorite_services": "Favorite Services",
-    "visit_history": "Visit History",
     "filter": {
       "all": "All",
       "vip": "VIP",
@@ -224,7 +223,47 @@
     "payment_breakdown": "Payment Breakdown",
     "revenue_trend": "Revenue Trend",
     "export_csv": "Export CSV",
-    "print_report": "Print Report"
+    "print_report": "Print Report",
+    "last30": "Last 30 days",
+    "apply_range": "Apply",
+    "invalid_range": "The start date must be before the end date",
+    "select_day": "Pick a day",
+    "day_count": "Days: {{count}}",
+    "paid_only": "Completed invoices only",
+    "no_data": "No data in this period",
+    "no_data_hint": "Try a wider range or another period.",
+    "truncated": "This period has more than 1000 invoices, so these figures cover only part of them. Pick a shorter range for the full number.",
+    "methods": {
+      "cash": "Cash",
+      "card": "Card",
+      "wallet": "Wallet",
+      "unspecified": "Unspecified"
+    },
+    "charts": {
+      "revenue_title": "Revenue vs expenses",
+      "hourly_title": "Revenue by hour",
+      "payments_title": "Payment methods",
+      "services_title": "Top services by revenue",
+      "busy_title": "Busiest times",
+      "expenses_title": "Expenses by category",
+      "staff_title": "Revenue per staff member"
+    },
+    "info": {
+      "revenue": "Revenue and expenses day by day. Use it to spot weak days and see whether spending tracks income.",
+      "payments": "How clients actually pay. When cash dominates, plan the end-of-day deposit around it.",
+      "services": "Services ranked by revenue. Promote what is at the top and review what sits at the bottom.",
+      "busy": "Invoices by weekday and hour. Use it to plan shifts and the booking slots you offer.",
+      "expenses": "Spending split by category. When one line takes half the total, that is the one to review.",
+      "staff": "Revenue per staff member for the selected period. Compare workload, not people."
+    },
+    "captions": {
+      "revenue": "Period total {{revenue}}, expenses {{expenses}}, net {{net}}. Best day is {{day}} at {{amount}}.",
+      "payments": "Most of the money came in as {{method}}: {{percent}} of {{total}} across {{invoices}} invoices.",
+      "services": "{{service}} leads at {{amount}} ({{times}} times). The services shown make up {{covered}} of service revenue.",
+      "busy": "Busiest slot is {{day}} with {{invoices}} invoices. Quietest is {{quiet}}.",
+      "expenses": "{{category}} is the biggest line at {{amount}}, which is {{percent}} of {{total}} in expenses.",
+      "staff": "{{name}} leads with {{amount}}. Average per staff member is {{average}}."
+    }
   },
   "settings": {
     "title": "Settings",
@@ -358,7 +397,14 @@
     "barber": "Doctor",
     "service": "Service",
     "duration": "Duration",
-    "status": "Status",
+    "status": {
+      "pending": "Pending",
+      "confirmed": "Confirmed",
+      "checked_in": "Checked In",
+      "ongoing": "Ongoing",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
     "pending": "Pending",
     "ongoing": "Ongoing",
     "completed": "Completed",
@@ -376,15 +422,7 @@
     "confirm_delete": "Delete this booking?",
     "confirm": "Yes",
     "no": "No",
-    "source": "Source",
-    "status": {
-      "pending": "Pending",
-      "confirmed": "Confirmed",
-      "checked_in": "Checked In",
-      "ongoing": "Ongoing",
-      "completed": "Completed",
-      "cancelled": "Cancelled"
-    }
+    "source": "Source"
   },
   "portal": {
     "nav": {
@@ -405,8 +443,6 @@
     "barber": "Doctor",
     "date_time": "Date & Time"
   },
-
-
   "errors": {
     "required_field": "This field is required",
     "invalid_phone": "Invalid phone number",

@@ -108,3 +108,59 @@ export const formatDateTimeEgypt = (date: string | Date, locale: 'ar' | 'en' = '
     timeZone: 'Africa/Cairo',
   }).format(d)
 }
+
+// ============================================
+// Language-aware helpers (analytics)
+// ============================================
+// One place decides how money, counts and dates look, so a page cannot drift
+// into hardcoded "ج.م" or Western digits in Arabic mode.
+
+/**
+ * Arabic mode keeps Arabic words and the ج.م label but prints Latin digits
+ * (0-9), which is the owner's choice: -u-nu-latn switches the numbering system
+ * only. English mode is untouched.
+ */
+export const localeForLanguage = (language?: string): string =>
+  language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG'
+
+export const formatMoney = (amount: number, language?: string, currency = 'EGP'): string =>
+  formatCurrency(Number.isFinite(amount) ? amount : 0, currency, localeForLanguage(language))
+
+export const formatCount = (value: number, language?: string): string =>
+  new Intl.NumberFormat(localeForLanguage(language)).format(Number.isFinite(value) ? value : 0)
+
+export const formatPercent = (value: number, language?: string): string =>
+  `${new Intl.NumberFormat(localeForLanguage(language), { maximumFractionDigits: 1 }).format(
+    Number.isFinite(value) ? value : 0,
+  )}%`
+
+const utcDate = (iso: string): Date => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(Date.UTC(y || 1970, (m || 1) - 1, d || 1))
+}
+
+/** "5 Dec" / "٥ ديسمبر" for an axis tick. */
+export const formatDayShort = (iso: string, language?: string): string =>
+  new Intl.DateTimeFormat(localeForLanguage(language), {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(utcDate(iso))
+
+/** "5 December 2026" for the range summary line. */
+export const formatDayLong = (iso: string, language?: string): string =>
+  new Intl.DateTimeFormat(localeForLanguage(language), {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(utcDate(iso))
+
+/** Short weekday for a 0-6 index, Sunday = 0. */
+export const formatWeekdayShort = (dow: number, language?: string): string => {
+  const base = Date.UTC(2024, 0, 7) // a Sunday
+  return new Intl.DateTimeFormat(localeForLanguage(language), {
+    weekday: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(base + dow * 86_400_000))
+}

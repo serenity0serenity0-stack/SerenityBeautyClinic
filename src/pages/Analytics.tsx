@@ -1,91 +1,104 @@
-import React, { useState, useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { motion } from 'framer-motion'
+import { AlertTriangle } from 'lucide-react'
 import { GlassCard } from '../components/ui/GlassCard'
 import { useTransactions } from '../db/hooks/useTransactions'
 import { useExpenses } from '../db/hooks/useExpenses'
-import { Skeleton, KpiValueSkeleton, ChartSkeleton } from '../components/skeletons'
-import { getEgyptDateString, getEgyptYearMonth } from '../utils/egyptTime'
-import { motion } from 'framer-motion'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { useAnalyticsSummary } from '../db/hooks/useAnalyticsSummary'
+import { Skeleton, KpiValueSkeleton } from '../components/skeletons'
+import {
+  BusyHeatmap,
+  ExpenseCategoryChart,
+  PaymentSplitChart,
+  RevenueExpenseChart,
+  StaffRevenueChart,
+  TopServicesChart,
+} from '../components/analytics/AnalyticsCharts'
+import {
+  PRESET_RANGES,
+  dayCount,
+  isIsoDate,
+  resolveRange,
+  startOfMonth,
+  todayCairo,
+  type RangeKey,
+} from '../utils/analyticsRange'
+import { buildModel, modelFromSummary } from '../utils/analyticsData'
+import { formatCount, formatDayLong, formatMoney } from '../utils/formatCurrency'
+
+/**
+ * Flip to true once ANALYTICS_SUMMARY_RPC.sql has been run in Supabase.
+ * Then the page stops pulling raw rows (and stops being capped at 1000 of them).
+ */
+const USE_ANALYTICS_RPC = false
 
 export const Analytics: React.FC = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const language = i18n.language
 
-  const [dateRange, setDateRange] = useState('month')
-  const [customFrom, setCustomFrom] = useState(`${getEgyptYearMonth()}-01`)
-  const [customTo, setCustomTo] = useState(getEgyptDateString())
-  const [selectedDay, setSelectedDay] = useState(getEgyptDateString())
+  const today = todayCairo()
 
-  // Compute date bounds for React Query — hooks fetch only this window
-  const { dateFrom, dateTo } = useMemo(() => {
-    const today = getEgyptDateString()
-    if (dateRange === 'custom') {
-      return {
-        dateFrom: customFrom || `${getEgyptYearMonth()}-01`,
-        dateTo: customTo || today,
-      }
+  const [range, setRange] = useState<RangeKey>('month')
+  const [selectedDay, setSelectedDay] = useState(today)
+  // Draft values only exist for the custom range; they are applied explicitly.
+  const [draftFrom, setDraftFrom] = useState(startOfMonth(today))
+  const [draftTo, setDraftTo] = useState(today)
+  const [applied, setApplied] = useState({ from: startOfMonth(today), to: today })
+
+  const resolved = useMemo(
+    () =>
+      resolveRange(range, {
+        day: selectedDay,
+        customFrom: applied.from,
+        customTo: applied.to,
+        today,
+      }),
+    [range, selectedDay, applied, today],
+  )
+
+  const draftError = !isIsoDate(draftFrom) || !isIsoDate(draftTo) || draftFrom > draftTo
+
+  const dateFrom = resolved.from
+  const dateTo = resolved.to
+
+  const { transactions, loading: txLoading } = useTransactions({ dateFrom, dateTo })
+  const { expenses, loading: exLoading } = useExpenses({ dateFrom, dateTo })
+  const summary = useAnalyticsSummary({ dateFrom, dateTo, enabled: USE_ANALYTICS_RPC })
+
+  const model = useMemo(() => {
+    if (USE_ANALYTICS_RPC && summary.data) return modelFromSummary(summary.data, dateFrom, dateTo)
+    return buildModel({ transactions, expenses, from: dateFrom, to: dateTo })
+  }, [transactions, expenses, summary.data, dateFrom, dateTo])
+
+  const loading = USE_ANALYTICS_RPC ? summary.isLoading : txLoading || exLoading
+  const isDay = range === 'day'
+
+  const selectPreset = (key: RangeKey) => {
+    if (key === 'custom' && range !== 'custom') {
+      // Prefill the custom inputs with whatever is on screen right now.
+      setDraftFrom(resolved.from)
+      setDraftTo(resolved.to)
     }
-    if (dateRange === 'day') {
-      return { dateFrom: selectedDay, dateTo: selectedDay }
-    }
-    const start = new Date()
-    switch (dateRange) {
-      case 'week': start.setDate(start.getDate() - 7); break
-      case 'month': start.setMonth(start.getMonth() - 1); break
-      case 'quarter': start.setMonth(start.getMonth() - 3); break
-      case 'year': start.setFullYear(start.getFullYear() - 1); break
-    }
-    return { dateFrom: getEgyptDateString(start), dateTo: today }
-  }, [dateRange, customFrom, customTo, selectedDay])
+    setRange(key)
+  }
 
-  const { transactions, loading: transLoading } = useTransactions({ dateFrom, dateTo })
-  const { expenses, loading: expLoading } = useExpenses({ dateFrom, dateTo })
+  const rangeLabel = `${formatDayLong(dateFrom, language)} → ${formatDayLong(dateTo, language)}`
+  const days = dayCount(dateFrom, dateTo)
 
-  // Derived with useMemo rather than state+effect so the numbers are never one
-  // render behind the query data (an effect briefly paints zeros once the
-  // initial fetch resolves). Calculations are unchanged.
-  const analyticsData = useMemo(() => {
-    let chartKey = 'date'
-
-    const totalRevenue = transactions.reduce((sum, t) => sum + t.total, 0)
-    const totalExpensesAmount = expenses.reduce((sum, e) => sum + e.amount, 0)
-    const netProfit = totalRevenue - totalExpensesAmount
-    const uniqueClientsCount = new Set(transactions.map((t) => t.client_id)).size
-
-    let chartData: any[] = []
-
-    if (dateRange === 'day') {
-      chartKey = 'time'
-      const hourly: Record<string, number> = {}
-      for (let h = 0; h < 24; h++) {
-        hourly[`${String(h).padStart(2, '0')}:00`] = 0
-      }
-      transactions.forEach((t) => {
-        const hour = (t.time || '').slice(0, 2)
-        if (hour) hourly[`${hour}:00`] = (hourly[`${hour}:00`] || 0) + t.total
-      })
-      chartData = Object.entries(hourly).map(([time, income]) => ({ time, income }))
-    } else {
-      chartData = transactions as any[]
-    }
-
-    return {
-      totalRevenue,
-      totalExpenses: totalExpensesAmount,
-      netProfit,
-      totalTransactions: transactions.length,
-      uniqueClients: uniqueClientsCount,
-      avgTicket: transactions.length > 0 ? totalRevenue / transactions.length : 0,
-      chartData,
-      chartKey,
-    }
-  }, [dateRange, transactions, expenses])
-
-  const KPICard = ({ label, value, color = 'gold', loading = false }: any) => (
+  const KpiCard = ({
+    label,
+    value,
+    valueClass = 'text-gold-400',
+  }: {
+    label: string
+    value: React.ReactNode
+    valueClass?: string
+  }) => (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-      <GlassCard>
-        <p className="text-sm text-gray-400 mb-2">{label}</p>
-        <h3 className={`text-2xl font-bold text-${color}-400`}>
+      <GlassCard animated={false} className="!p-4 sm:!p-5">
+        <p className="mb-2 text-xs text-gray-400 sm:text-sm">{label}</p>
+        <h3 className={`text-xl font-bold sm:text-2xl ${valueClass}`}>
           <Skeleton loading={loading} skeleton={<KpiValueSkeleton compact />}>
             {value}
           </Skeleton>
@@ -95,32 +108,32 @@ export const Analytics: React.FC = () => {
   )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-        <h1 className="text-3xl font-bold text-white">{t('analytics.title')}</h1>
+        <h1 className="text-2xl font-bold text-white sm:text-3xl">{t('analytics.title')}</h1>
       </motion.div>
 
-      {/* Date Range Selector */}
+      {/* Range selector */}
       <div className="space-y-3">
-        <div className="flex gap-2 flex-wrap">
-          {['day', 'week', 'month', 'quarter', 'year'].map((range) => (
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          {PRESET_RANGES.map((key) => (
             <button
-              key={range}
-              onClick={() => setDateRange(range)}
-              className={`px-4 py-2 rounded-lg transition ${
-                dateRange === range
-                  ? 'bg-gold-400/20 text-gold-400 border border-gold-400/20'
+              key={key}
+              onClick={() => selectPreset(key)}
+              className={`shrink-0 rounded-lg px-3 py-2 text-sm transition ${
+                range === key
+                  ? 'border border-gold-400/20 bg-gold-400/20 text-gold-400'
                   : 'bg-white/5 text-gray-400 hover:bg-white/10'
               }`}
             >
-              {t(`common.${range}`)}
+              {key === 'last30' ? t('analytics.last30') : t(`common.${key}`)}
             </button>
           ))}
           <button
-            onClick={() => setDateRange('custom')}
-            className={`px-4 py-2 rounded-lg transition ${
-              dateRange === 'custom'
-                ? 'bg-gold-400/20 text-gold-400 border border-gold-400/20'
+            onClick={() => selectPreset('custom')}
+            className={`shrink-0 rounded-lg px-3 py-2 text-sm transition ${
+              range === 'custom'
+                ? 'border border-gold-400/20 bg-gold-400/20 text-gold-400'
                 : 'bg-white/5 text-gray-400 hover:bg-white/10'
             }`}
           >
@@ -128,98 +141,105 @@ export const Analytics: React.FC = () => {
           </button>
         </div>
 
-        {/* Day picker */}
-        {dateRange === 'day' && (
-          <div className="flex items-end gap-3">
+        {/* What the page is actually showing, always visible */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-400">
+          <span className="text-gray-300">{rangeLabel}</span>
+          <span aria-hidden="true">·</span>
+          <span>{t('analytics.day_count', { count: days })}</span>
+          <span aria-hidden="true">·</span>
+          <span>{t('analytics.paid_only')}</span>
+        </div>
+
+        {isDay && (
+          <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="block text-sm text-gray-400 mb-1">اختر اليوم</label>
+              <label className="mb-1 block text-sm text-gray-400" htmlFor="analytics-day">
+                {t('analytics.select_day')}
+              </label>
               <input
+                id="analytics-day"
                 type="date"
                 value={selectedDay}
+                max={today}
                 onChange={(e) => setSelectedDay(e.target.value)}
-                className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-gold-400/40"
+                className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-gold-400/40 focus:outline-none"
               />
             </div>
-            <p className="text-xs text-gray-500">{selectedDay}</p>
           </div>
         )}
 
-        {/* Custom From/To date range */}
-        {dateRange !== 'day' && (
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">{t('analytics.from')}</label>
-              <input
-                type="date"
-                value={customFrom}
-                onChange={(e) => {
-                  setCustomFrom(e.target.value)
-                  setDateRange('custom')
-                }}
-                className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-gold-400/40"
-              />
+        {range === 'custom' && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className="mb-1 block text-sm text-gray-400" htmlFor="analytics-from">
+                  {t('analytics.from')}
+                </label>
+                <input
+                  id="analytics-from"
+                  type="date"
+                  value={draftFrom}
+                  max={draftTo || undefined}
+                  onChange={(e) => setDraftFrom(e.target.value)}
+                  className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-gold-400/40 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm text-gray-400" htmlFor="analytics-to">
+                  {t('analytics.to')}
+                </label>
+                <input
+                  id="analytics-to"
+                  type="date"
+                  value={draftTo}
+                  min={draftFrom || undefined}
+                  onChange={(e) => setDraftTo(e.target.value)}
+                  className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-gold-400/40 focus:outline-none"
+                />
+              </div>
+              <button
+                onClick={() => setApplied({ from: draftFrom, to: draftTo })}
+                disabled={draftError}
+                className="rounded-lg border border-gold-400/20 bg-gold-400/20 px-4 py-2 text-sm text-gold-400 transition hover:bg-gold-400/30 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {t('analytics.apply_range')}
+              </button>
             </div>
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">{t('analytics.to')}</label>
-              <input
-                type="date"
-                value={customTo}
-                onChange={(e) => {
-                  setCustomTo(e.target.value)
-                  setDateRange('custom')
-                }}
-                className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-gold-400/40"
-              />
-            </div>
-            <p className="text-xs text-gray-500">
-              {dateFrom} → {dateTo}
-            </p>
+            {draftError && <p className="text-xs text-red-400">{t('analytics.invalid_range')}</p>}
           </div>
         )}
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <KPICard label={t('analytics.total_revenue')} value={`${analyticsData.totalRevenue.toFixed(2)} ج.م`} loading={transLoading} />
-        <KPICard label={t('analytics.total_expenses')} value={`${analyticsData.totalExpenses.toFixed(2)} ج.م`} loading={expLoading} />
-        <KPICard
+      {model.truncated && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{t('analytics.truncated')}</span>
+        </div>
+      )}
+
+      {/* KPI cards */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <KpiCard label={t('analytics.total_revenue')} value={formatMoney(model.totals.revenue, language)} />
+        <KpiCard label={t('analytics.total_expenses')} value={formatMoney(model.totals.expenses, language)} />
+        <KpiCard
           label={t('analytics.net_profit')}
-          value={`${analyticsData.netProfit.toFixed(2)} ج.م`}
-          color={analyticsData.netProfit >= 0 ? 'green' : 'red'}
-          loading={transLoading || expLoading}
+          value={formatMoney(model.totals.net, language)}
+          valueClass={model.totals.net >= 0 ? 'text-emerald-400' : 'text-red-400'}
         />
-        <KPICard label={t('analytics.total_transactions')} value={analyticsData.totalTransactions} loading={transLoading} />
-        <KPICard label={t('analytics.unique_clients')} value={analyticsData.uniqueClients} loading={transLoading} />
-        <KPICard label={t('analytics.average_ticket')} value={`${analyticsData.avgTicket.toFixed(2)} ج.م`} loading={transLoading} />
+        <KpiCard label={t('analytics.total_transactions')} value={formatCount(model.totals.invoices, language)} />
+        <KpiCard label={t('analytics.unique_clients')} value={formatCount(model.totals.clients, language)} />
+        <KpiCard label={t('analytics.average_ticket')} value={formatMoney(model.totals.avgTicket, language)} />
       </div>
 
       {/* Charts */}
-      <GlassCard>
-        <h2 className="text-lg font-bold text-white mb-4">
-          {dateRange === 'day' ? 'الدخل حسب الوقت' : t('analytics.revenue_trend')}
-        </h2>
-        <Skeleton loading={transLoading} skeleton={<ChartSkeleton height={300} />}>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={analyticsData.chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-              <XAxis dataKey={analyticsData.chartKey} stroke="rgba(255,255,255,0.5)" />
-              <YAxis stroke="rgba(255,255,255,0.5)" />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'rgba(15, 15, 35, 0.9)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                }}
-              />
-              <Line
-                type="monotone"
-                dataKey={dateRange === 'day' ? 'income' : 'total'}
-                stroke="#B794CE"
-                dot={dateRange === 'day'}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </Skeleton>
-      </GlassCard>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <RevenueExpenseChart model={model} language={language} from={dateFrom} to={dateTo} isDay={isDay} />
+        <PaymentSplitChart model={model} language={language} from={dateFrom} to={dateTo} isDay={isDay} />
+        <TopServicesChart model={model} language={language} from={dateFrom} to={dateTo} isDay={isDay} />
+        <BusyHeatmap model={model} language={language} from={dateFrom} to={dateTo} isDay={isDay} />
+        <ExpenseCategoryChart model={model} language={language} from={dateFrom} to={dateTo} isDay={isDay} />
+        <StaffRevenueChart model={model} language={language} from={dateFrom} to={dateTo} isDay={isDay} />
+      </div>
     </div>
   )
 }
