@@ -33,7 +33,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { QueueStatus } from '../components/ui/QueueStatus'
+import { TodayGlance } from '../components/bookings/TodayGlance'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 
 interface NewBooking {
@@ -508,10 +508,8 @@ export const Bookings: React.FC = () => {
 
   return (
     <div className="min-h-screen py-6">
-      {/* Queue Status Widget */}
-      <div className="mb-8">
-        <QueueStatus bookings={bookings} />
-      </div>
+      {/* Two numbers and the facts that matter, in place of the old seven-tile queue card */}
+      <TodayGlance bookings={bookings} />
 
       {/* Header */}
       <div className="flex flex-wrap justify-between items-center gap-3 mb-8">
