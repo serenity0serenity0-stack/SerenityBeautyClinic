@@ -26,11 +26,15 @@ const plusDays = (n: number): string => {
   return d.toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
 }
 
-/** A booking still to come: not cancelled, not completed, inside the horizon, not already past today. */
+/**
+ * A booking still to come: not cancelled, inside the horizon, not already past today.
+ * A completed appointment keeps its place: مكتمل means confirmed and coming, so it must
+ * stay visible (and editable) on its own day until the day arrives.
+ */
 export const isUpcomingBooking = (b: any, today: string, nowMinutes: number): boolean => {
   const d = bookingDateOf(b.booking_time)
   if (!d) return false
-  if (b.status === 'cancelled' || b.status === 'completed') return false
+  if (b.status === 'cancelled') return false
   if (d < today || d > plusDays(UPCOMING_HORIZON_DAYS)) return false
   if (d === today && bookingMinutesOf(b.booking_time) < nowMinutes) return false
   return true

@@ -206,8 +206,9 @@ export const useBookings = (opts?: { dateFrom?: string; dateTo?: string }) => {
       .map((b) => ({ ...b, queueInfo: getQueueInfo(b.queue_number, b.booking_time) }))
   }, [bookings, getQueueInfo])
 
-  // "Upcoming" = still to come: cancelled and completed are out, and the tab looks
-  // 30 days ahead instead of a full year. Shared rule with the Bookings page.
+  // "Upcoming" = still to come: cancelled is out, and the tab looks 30 days ahead
+  // instead of a full year. A completed appointment stays in: it is confirmed and
+  // coming, so it must not vanish from its day. Shared rule with the Bookings page.
   const upcomingBookings = useMemo(() => {
     const today = getEgyptDateString()
     const nowMinutes = timeToMinutes(getEgyptTimeString())
