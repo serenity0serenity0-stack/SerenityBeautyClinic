@@ -413,7 +413,7 @@ export function PortalBookings() {
                 {t.date}: <span className="font-bold">{new Date(confirmation.date).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
               </p>
               <p className="text-green-400/90 text-sm">
-                {t.time}: <span className="font-bold">{confirmation.time}</span>
+                {t.time}: <span className="font-bold">{formatClock(confirmation.time, lang)}</span>
               </p>
             </div>
           </div>

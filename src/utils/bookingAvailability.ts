@@ -42,21 +42,22 @@ export const buildBookingTime = (date: string, time: string): string =>
 export const bookingDateOf = (booking_time: string): string =>
   booking_time?.split('T')[0] ?? ''
 
-/** Minutes since midnight of the naive (Cairo wall-clock) booking_time. */
-export const bookingMinutesOf = (booking_time: string): number => {
-  const t = booking_time?.split('T')[1] || ''
-  const h = parseInt(t.substring(0, 2), 10)
-  const m = parseInt(t.substring(3, 5), 10)
+/**
+ * "HH:MM", "HH:MM:SS" or a full "YYYY-MM-DDTHH:MM:SS" -> minutes since midnight.
+ * Both shapes reach this function: booking rows carry the full timestamp, the
+ * new-booking form carries a bare clock. Reading a bare clock with the
+ * timestamp rule gave 0, which is how a 09:00 booking came out ending "00:30".
+ */
+export const timeToMinutes = (value: string): number => {
+  if (!value) return 0
+  const clock = value.includes('T') ? value.split('T')[1] || '' : value
+  const h = parseInt(clock.substring(0, 2), 10)
+  const m = parseInt(clock.substring(3, 5), 10)
   return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m)
 }
 
-/** "HH:MM" (or "HH:MM:SS") -> minutes since midnight. NaN-safe. */
-export const timeToMinutes = (value: string): number => {
-  if (!value) return 0
-  const h = parseInt(value.substring(0, 2), 10)
-  const m = parseInt(value.substring(3, 5), 10)
-  return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m)
-}
+/** Minutes since midnight of the naive (Cairo wall-clock) booking_time. */
+export const bookingMinutesOf = (booking_time: string): number => timeToMinutes(booking_time)
 
 /** minutes since midnight -> "HH:MM" (Cairo wall clock). */
 export const minutesToTime = (minutes: number): string => {

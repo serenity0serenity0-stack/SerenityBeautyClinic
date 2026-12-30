@@ -8,11 +8,12 @@ import { useSettings } from '../db/hooks/useSettings'
 import { useWaitingList } from '../db/hooks/useWaitingList'
 import { Booking, Client } from '../db/supabase'
 import { getEgyptDateString } from '../utils/egyptTime'
-import { formatHour } from '../utils/formatCurrency'
+import { formatClock, formatHour } from '../utils/formatCurrency'
 import {
   buildBookingTime,
   bookingDateOf,
   bookingMinutesOf,
+  timeToMinutes,
   getBarberWorkingWindow,
   isBarberOffOnDate,
   generateSlots,
@@ -30,7 +31,6 @@ import {
   Search,
   AlertCircle,
   CheckCircle2,
-  Zap,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { QueueStatus } from '../components/ui/QueueStatus'
@@ -55,14 +55,6 @@ interface TimeSlot {
   bookingCount?: number
   hasCompletedBooking?: boolean  // True if a completed booking exists at this time
   hasPendingBooking?: boolean     // True if a pending booking exists at this time
-}
-
-/** Parse "HH:MM" from an ISO time string into minutes of the day. */
-const timeToMinutes = (iso: string) => {
-  const t = iso.split('T')[1] || ''
-  const h = parseInt(t.substring(0, 2), 10)
-  const m = parseInt(t.substring(3, 5), 10)
-  return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m)
 }
 
 export const Bookings: React.FC = () => {
@@ -258,35 +250,6 @@ export const Bookings: React.FC = () => {
     workingHours.end,
   ])
 
-  // اختيار ذكي - إيجاد أفضل طبيب متاح
-  const findBestBarberOption = (date: string): { barber_id: string; barber_name: string; firstAvailableTime: string; earliestHour: number } | null => {
-    if (!barbers || barbers.length === 0) return null
-
-    let bestOption: { barber_id: string; barber_name: string; firstAvailableTime: string; earliestHour: number } | null = null
-    let earliestHour = 24
-
-    barbers?.forEach((barber) => {
-      if (!barber.id) return
-
-      const slots = computeSlots(date, barber.id, formData.duration)
-      const firstAvailable = slots.find((s) => s.available)
-
-      if (firstAvailable) {
-        const hour = parseInt(firstAvailable.time.split(':')[0])
-        if (hour < earliestHour) {
-          earliestHour = hour
-          bestOption = {
-            barber_id: barber.id,
-            barber_name: barber.name || '',
-            firstAvailableTime: firstAvailable.time,
-            earliestHour: hour,
-          }
-        }
-      }
-    })
-
-    return bestOption
-  }
 
   // Search for clients (server-side, debounced, with stale-request guard)
   const searchRequestRef = React.useRef(0)
@@ -735,32 +698,6 @@ export const Bookings: React.FC = () => {
                         ))}
                     </select>
 
-                    {/* Smart Choice Button */}
-                    {formData.booking_date && !formData.barber_id && (
-                      <motion.button
-                        type="button"
-                        onClick={() => {
-                          const best = findBestBarberOption(formData.booking_date)
-                          if (best) {
-                            setFormData({
-                              ...formData,
-                              barber_id: best.barber_id,
-                              booking_time: best.firstAvailableTime,
-                            })
-                            toast.success(
-                              t('bookings.smart_pick_toast', { name: best.barber_name, time: best.firstAvailableTime })
-                            )
-                          } else {
-                            toast.error(t('bookings.auto_20'))
-                          }
-                        }}
-                        whileHover={{ scale: 1.02 }}
-                        className="w-full bg-purple-500/20 text-purple-300 px-4 py-2 rounded-[var(--ds-radius-sm)] border-2 border-purple-500/30 hover:bg-purple-500/30 transition font-semibold flex items-center justify-center gap-2"
-                      >
-                        <Zap size={16} />
-                        {t('bookings.smart_pick')}
-                      </motion.button>
-                    )}
                   </div>
 
                   {formData.barber_id && (
@@ -853,7 +790,7 @@ export const Bookings: React.FC = () => {
                                 value={slot.time}
                                 disabled={!slot.available}
                               >
-                                {slot.time} {slot.available ? t('bookings.auto_21') : t('bookings.auto_22')}
+                                {formatClock(slot.time, i18n.language)} {slot.available ? t('bookings.auto_21') : t('bookings.auto_22')}
                               </option>
                             ))}
                           </>
@@ -896,7 +833,7 @@ export const Bookings: React.FC = () => {
                               : t('bookings.auto_24')
                           }
                         >
-                          {slot.hasCompletedBooking ? '✅' : slot.available ? slot.time : '❌'}
+                          {slot.hasCompletedBooking ? '✅' : slot.available ? formatClock(slot.time, i18n.language) : '❌'}
                         </motion.button>
                       ))}
                     </div>
@@ -916,11 +853,11 @@ export const Bookings: React.FC = () => {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                         <div>
                           <span className="text-gray-400">{t('bookings.starts')}:</span>
-                          <p className="text-lg font-bold text-white">{previewInfo.startTime}</p>
+                          <p className="text-lg font-bold text-white">{formatClock(previewInfo.startTime, i18n.language)}</p>
                         </div>
                         <div>
                           <span className="text-gray-400">{t('bookings.ends')}:</span>
-                          <p className="text-lg font-bold text-white">{previewInfo.endTime}</p>
+                          <p className="text-lg font-bold text-white">{formatClock(previewInfo.endTime, i18n.language)}</p>
                         </div>
                         <div>
                           <span className="text-gray-400">{t('bookings.duration_label')}:</span>
@@ -937,7 +874,7 @@ export const Bookings: React.FC = () => {
                         <div>
                           <span className="text-gray-400">{t('bookings.next_free')}:</span>
                           <p className="text-lg font-bold text-emerald-300">
-                            {previewInfo.nextStart || t('bookings.auto_25')}
+                            {previewInfo.nextStart ? formatClock(previewInfo.nextStart, i18n.language) : t('bookings.auto_25')}
                           </p>
                         </div>
                       </div>
@@ -1085,8 +1022,8 @@ export const Bookings: React.FC = () => {
 
                 <div className="bg-blue-500/10 border border-blue-500/30 rounded-[var(--ds-radius-sm)] p-4 text-sm text-blue-300">
                   💡 {t('bookings.hours_summary', {
-                    from: `${String(workingHours.start).padStart(2, '0')}:00`,
-                    to: `${String(workingHours.end).padStart(2, '0')}:00`,
+                    from: formatHour(workingHours.start, i18n.language),
+                    to: formatHour(workingHours.end, i18n.language),
                     count: workingHours.end - workingHours.start,
                   })}
                 </div>

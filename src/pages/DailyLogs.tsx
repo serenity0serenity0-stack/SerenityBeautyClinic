@@ -17,7 +17,7 @@ import { getEgyptDateString, getEgyptFormattedDate } from '../utils/egyptTime'
 import { useAuth } from '../hooks/useAuth'
 import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../utils/formatCurrency'
-import { formatClock } from '../utils/formatCurrency'
+import { formatClock, formatStamp } from '../utils/formatCurrency'
 import { useTransactions } from '../db/hooks/useTransactions'
 import {
   ShoppingCart,
@@ -498,7 +498,7 @@ export const DailyLogs: React.FC = () => {
                     badge={t('dailylogs.badge_adjustment')}
                     badgeClass="bg-orange-500/15 text-orange-300 border-orange-400/30"
                     title={clientName(adj.client_id)}
-                    time={fmtTime(adj.created_at ? adj.created_at.slice(11, 16) : '')}
+                    time={formatClock(adj.created_at, i18n.language)}
                     subtitle={`${adj.service_name || t('dailylogs.balance')} · ${adj.delta > 0 ? '+' : ''}${adj.delta}`}
                     trailing={
                       <p className={`font-bold ${adj.delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -633,7 +633,7 @@ export const DailyLogs: React.FC = () => {
                   badge={t('dailylogs.badge_adjustment')}
                   badgeClass="bg-orange-500/15 text-orange-300 border-orange-400/30"
                   title={clientName(adj.client_id)}
-                  time={fmtTime(adj.created_at ? adj.created_at.slice(11, 16) : '')}
+                  time={formatClock(adj.created_at, i18n.language)}
                   subtitle={`${adj.service_name || t('dailylogs.balance')} · ${adj.delta > 0 ? t('dailylogs.added') : t('dailylogs.deducted')}`}
                   trailing={
                     <p className={`font-bold ${adj.delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -1083,7 +1083,7 @@ function VisitDetail({ visit, clientName }: { visit: DailyVisit; clientName: (id
 }
 
 function AdjustmentDetail({ adj, clientName }: { adj: DailyAdjustment; clientName: (id?: string | null) => string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <>
       <div className="grid grid-cols-2 gap-4">
@@ -1096,7 +1096,7 @@ function AdjustmentDetail({ adj, clientName }: { adj: DailyAdjustment; clientNam
           </span>
         </Field>
         <Field label={t('dailylogs.f_direction')}>{adj.delta > 0 ? t('dailylogs.added_to_balance') : t('dailylogs.deducted_from_balance')}</Field>
-        <Field label={t('dailylogs.f_date')}>{adj.created_at ? adj.created_at.slice(0, 16) : '—'}</Field>
+        <Field label={t('dailylogs.f_date')}>{adj.created_at ? formatStamp(adj.created_at, i18n.language) : '—'}</Field>
       </div>
       {adj.reason && (
         <div className="pt-4 border-t border-[var(--ds-border)]">

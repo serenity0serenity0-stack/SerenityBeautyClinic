@@ -213,7 +213,17 @@
     "package": "Package",
     "paid_now": "Paid now",
     "paid_now_hint": "If the client hands over part of it now, type it here. The rest goes on their balance.",
-    "paid_now_invalid": "The amount paid is more than the total"
+    "paid_now_invalid": "The amount paid is more than the total",
+    "manual_service": "Custom service",
+    "manual_hint": "Type a name and a price. It is saved as a service, so the receipt, the analytics and the next sale all carry that name.",
+    "manual_name": "Service name",
+    "manual_price": "Price",
+    "manual_add": "Add to cart",
+    "manual_saved": "Service added",
+    "manual_failed": "Could not save the service",
+    "manual_name_required": "Type a service name",
+    "manual_price_required": "Type a valid price",
+    "manual_category": "Custom services"
   },
   "clients": {
     "title": "Clients",

@@ -226,7 +226,9 @@ export const formatClock = (
 
   const text = String(value).trim()
 
-  const bare = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text)
+  // Postgres hands back time columns with microseconds ("21:40:11.542594");
+  // the fraction is dropped, the clock is kept.
+  const bare = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/.exec(text)
   if (bare) {
     const hours = Number(bare[1])
     if (!Number.isFinite(hours) || hours > 23) return text
