@@ -678,6 +678,8 @@
     "undo_available": "اضغط تراجع للتراجع عن العملية"
   },
   "bookings": {
+    "cancel_reason": "سبب الإلغاء",
+    "cancel_reason_placeholder": "السبب (اختياري) — مثال: تليفونها مقفول",
     "title": "الحجوزات",
     "queueAhead": "أمامك في الدور",
     "yourTurn": "دورك الآن",

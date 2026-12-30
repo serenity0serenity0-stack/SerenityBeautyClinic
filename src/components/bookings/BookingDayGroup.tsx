@@ -16,7 +16,7 @@ export interface BookingDayGroupProps {
   onToggleBooking: (id: string) => void
   onConfirm?: (id: string) => void
   onEdit?: (b: any) => void
-  onCancel?: (id: string) => void
+  onCancel?: (id: string, reason?: string) => void
   onDelete?: (id: string) => void
 }
 

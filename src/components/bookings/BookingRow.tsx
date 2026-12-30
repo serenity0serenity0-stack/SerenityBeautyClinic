@@ -1,5 +1,5 @@
 import React, { memo } from 'react'
-import { ChevronDown, ChevronRight, Stethoscope, Sparkles, Clock } from 'lucide-react'
+import { ChevronDown, ChevronRight, Stethoscope, Sparkles, Clock, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from './StatusBadge'
 import { formatClock } from '../../utils/formatCurrency'
@@ -78,6 +78,16 @@ const BookingRowInner: React.FC<BookingRowProps> = ({ booking, isOpen, onToggle 
               {duration} {t('bookings.minute', { count: duration, defaultValue: 'min' })}
             </span>
           )}
+        </div>
+      )}
+
+      {/* Why it was cancelled, on the row itself: the reason is what the staff look for later. */}
+      {booking.status === 'cancelled' && booking.cancel_reason && (
+        <div className="flex items-start gap-1 ms-6 mt-0.5 text-xs text-red-300/90">
+          <XCircle size={12} className="shrink-0 mt-0.5" />
+          <span className="truncate">
+            {t('bookings.cancel_reason', 'سبب الإلغاء')}: {booking.cancel_reason}
+          </span>
         </div>
       )}
     </div>

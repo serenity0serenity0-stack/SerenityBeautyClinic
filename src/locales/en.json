@@ -690,6 +690,8 @@
     "undo_available": "Click undo to reverse this action"
   },
   "bookings": {
+    "cancel_reason": "Cancellation reason",
+    "cancel_reason_placeholder": "Reason (optional) — e.g. her phone is off",
     "title": "Bookings",
     "queueAhead": "People Ahead",
     "yourTurn": "Your Turn",

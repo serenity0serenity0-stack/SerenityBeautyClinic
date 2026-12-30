@@ -17,13 +17,14 @@ export interface BookingDetailsPanelProps {
   booking: any
   onConfirm?: (id: string) => void
   onEdit?: (booking: any) => void
-  onCancel?: (id: string) => void
+  onCancel?: (id: string, reason?: string) => void
   onDelete?: (id: string) => void
 }
 
 export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ booking, onConfirm, onEdit, onCancel, onDelete }) => {
   const { t, i18n } = useTranslation()
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   if (!booking) return null
@@ -50,6 +51,7 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
   const serviceType = booking.service_type || booking.service_name
   const barberName = booking.barber_name
   const notes = booking.notes
+  const cancelReasonSaved = booking.cancel_reason || ''
   const createdAt = booking.created_at
   const source = booking.source || booking.booking_source || null
   const nextStatus = STATUS_TRANSITIONS[booking.status || '']
@@ -109,6 +111,13 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
         </div>
       )}
 
+      {cancelReasonSaved && (
+        <div className="pt-3 border-t border-white/10">
+          <p className="text-gray-400 text-xs mb-1">{t('bookings.cancel_reason', 'سبب الإلغاء')}</p>
+          <p className="text-red-200 text-sm">{cancelReasonSaved}</p>
+        </div>
+      )}
+
       {notes && (
         <div className="pt-3 border-t border-white/10">
           <p className="text-gray-400 text-xs mb-1">{t('bookings.notes', 'Notes')}</p>
@@ -142,7 +151,9 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
             <Phone size={14} /> {t('bookings.call', 'Call')}
           </a>
         )}
-        {!isPast && booking.status !== 'cancelled' && onCancel && (
+        {/* Cancel stays reachable on a past day: a receptionist may only learn the reason
+            later, and the reason is all that opens there. Editing stays behind isPast. */}
+        {booking.status !== 'cancelled' && onCancel && (
           <>
             {!confirmCancel ? (
               <button
@@ -152,20 +163,43 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
                 <XCircle size={14} /> {t('bookings.cancel', 'Cancel')}
               </button>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-2" onClick={(e) => e.stopPropagation()}>
                 <span className="text-xs text-red-300">{t('bookings.confirm_cancel', 'Cancel this booking?')} ({booking.client_name})</span>
-                <button
-                  onClick={(e) => { e.stopPropagation(); onCancel(booking.id); setConfirmCancel(false) }}
-                  className="px-2 py-1 rounded bg-red-600 text-white text-xs"
-                >
-                  {t('bookings.confirm', 'Yes')}
-                </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); setConfirmCancel(false) }}
-                  className="px-2 py-1 rounded bg-white/10 text-white text-xs"
-                >
-                  {t('bookings.no', 'No')}
-                </button>
+                <input
+                  type="text"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      onCancel(booking.id, cancelReason.trim() || undefined)
+                      setConfirmCancel(false)
+                      setCancelReason('')
+                    }
+                  }}
+                  placeholder={t('bookings.cancel_reason_placeholder', 'السبب (اختياري) — مثال: تليفونها مقفول')}
+                  aria-label={t('bookings.cancel_reason', 'سبب الإلغاء')}
+                  className="w-full bg-white/5 border border-white/15 rounded px-2 py-1 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:border-red-400/60"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onCancel(booking.id, cancelReason.trim() || undefined)
+                      setConfirmCancel(false)
+                      setCancelReason('')
+                    }}
+                    className="px-2 py-1 rounded bg-red-600 text-white text-xs"
+                  >
+                    {t('bookings.confirm', 'Yes')}
+                  </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setConfirmCancel(false); setCancelReason('') }}
+                    className="px-2 py-1 rounded bg-white/10 text-white text-xs"
+                  >
+                    {t('bookings.no', 'No')}
+                  </button>
+                </div>
               </div>
             )}
           </>

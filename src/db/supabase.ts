@@ -246,6 +246,8 @@ export interface Booking {
   queue_number: number
   status: BookingStatus
   notes?: string
+  /** Why the booking was cancelled, written by the cancel action. */
+  cancel_reason?: string
   created_at: string
   updated_at?: string
   clinic_id?: string

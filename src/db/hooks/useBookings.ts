@@ -18,7 +18,7 @@ import { tr } from '../../utils/tr'
 import { isUpcomingBooking } from '../../hooks/useGroupedBookings'
 
 const BOOKING_COLUMNS =
-  'id, client_id, client_name, client_phone, barber_id, barber_name, service_type, booking_time, booking_date, duration, queue_number, status, notes, created_at, clinic_id'
+  'id, client_id, client_name, client_phone, barber_id, barber_name, service_type, booking_time, booking_date, duration, queue_number, status, notes, cancel_reason, created_at, clinic_id'
 
 /** Map DB trigger / constraint errors to clear Arabic messages. */
 export const translateBookingError = (message?: string): string => {
@@ -73,6 +73,7 @@ export const useBookings = (opts?: { dateFrom?: string; dateTo?: string }) => {
         queue_number: b.queue_number,
         status: b.status,
         notes: b.notes,
+        cancel_reason: b.cancel_reason,
         created_at: b.created_at,
         clinic_id: b.clinic_id,
       }))

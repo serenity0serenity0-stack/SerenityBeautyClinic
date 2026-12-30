@@ -462,8 +462,12 @@ export const Bookings: React.FC = () => {
     }
   }
 
-  const handleStatusChange = async (id: string, status: Booking['status']) => {
-    await updateBooking(id, { status })
+  const handleStatusChange = async (id: string, status: Booking['status'], cancelReason?: string) => {
+    // The reason travels with the status in one write; an empty one is simply left off.
+    await updateBooking(
+      id,
+      status === 'cancelled' && cancelReason ? { status, cancel_reason: cancelReason } : { status }
+    )
     // Available slots recompute automatically when bookings refresh
   }
 
@@ -633,7 +637,7 @@ export const Bookings: React.FC = () => {
             onToggleBooking={(id) => setOpenBookingId((prev) => (prev === id ? null : id))}
             onConfirm={(id) => handleStatusChange(id, 'completed')}
             onEdit={handleEdit}
-            onCancel={(id) => handleStatusChange(id, 'cancelled')}
+            onCancel={(id, reason) => handleStatusChange(id, 'cancelled', reason)}
             onDelete={handleDelete}
           />
         ))
