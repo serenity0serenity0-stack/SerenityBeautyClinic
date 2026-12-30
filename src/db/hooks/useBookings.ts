@@ -10,6 +10,7 @@ import {
   bookingDateOf,
   bookingMinutesOf,
   minutesToTime,
+  timeToMinutes,
 } from '../../utils/bookingAvailability'
 import toast from 'react-hot-toast'
 import { appEmitter } from '../../utils/eventEmitter'
@@ -18,14 +19,6 @@ import { isUpcomingBooking } from '../../hooks/useGroupedBookings'
 
 const BOOKING_COLUMNS =
   'id, client_id, client_name, client_phone, barber_id, barber_name, service_type, booking_time, booking_date, duration, queue_number, status, notes, created_at, clinic_id'
-
-/** Parse "HH:MM" from an ISO time into minutes of the day. */
-const timeToMinutes = (iso: string) => {
-  const t = iso.split('T')[1] || ''
-  const h = parseInt(t.substring(0, 2), 10)
-  const m = parseInt(t.substring(3, 5), 10)
-  return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m)
-}
 
 /** Map DB trigger / constraint errors to clear Arabic messages. */
 export const translateBookingError = (message?: string): string => {

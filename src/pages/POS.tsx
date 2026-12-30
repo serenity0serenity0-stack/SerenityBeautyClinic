@@ -154,6 +154,13 @@ export const POS: React.FC = () => {
   const [selectedClient, setSelectedClient] = useState<any>(null)
   const [clientBalance, setClientBalance] = useState<ClientBalanceSummary[]>([])
   const [cart, setCart] = useState<CartItem[]>([])
+  // A service sold once with a name and a price typed at the counter. It is saved
+  // as a real service row, so the receipt, the analytics charts and the next sale
+  // all carry that name instead of a bare "خدمة".
+  const [showManual, setShowManual] = useState(false)
+  const [manualName, setManualName] = useState('')
+  const [manualPrice, setManualPrice] = useState('')
+  const [savingManual, setSavingManual] = useState(false)
   const [markDoneNow, setMarkDoneNow] = useState(true)
   const allVariants = variantsByServiceId as { [key: string]: any[] }
   const [payment_method, setpayment_method] = useState('cash')
@@ -285,6 +292,44 @@ export const POS: React.FC = () => {
 
   const balanceForVariant = (serviceId: string, variantId?: string | null) =>
     clientBalance.find((b) => b.service_id === serviceId && (b.variant_id || null) === (variantId || null))
+
+  const addManualService = async () => {
+    const name = manualName.trim()
+    const price = Number(manualPrice)
+    if (!name) { toast.error(t('pos.manual_name_required')); return }
+    if (!Number.isFinite(price) || price <= 0) { toast.error(t('pos.manual_price_required')); return }
+    if (!clinicId) return
+
+    setSavingManual(true)
+    try {
+      const { data, error } = await supabase
+        .from('services')
+        .insert({
+          clinic_id: clinicId,
+          nameAr: name,
+          nameEn: name,
+          name,
+          price,
+          duration: 30,
+          category: t('pos.manual_category'),
+          active: true,
+          service_type: 'regular',
+        })
+        .select('id, nameAr, nameEn, price, duration, category, active, service_type')
+        .single()
+      if (error) throw error
+      queryClient.invalidateQueries({ queryKey: ['services', clinicId] })
+      addToCart(data)
+      setManualName('')
+      setManualPrice('')
+      setShowManual(false)
+      toast.success(t('pos.manual_saved'))
+    } catch (err: any) {
+      toast.error(err?.message || t('pos.manual_failed'))
+    } finally {
+      setSavingManual(false)
+    }
+  }
 
   const addToCart = (service: any, variant?: any) => {
     const name = variant
@@ -600,9 +645,16 @@ export const POS: React.FC = () => {
 
           {/* Services Grid */}
           <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
-            <h2 className="ds-section-title sticky top-0 z-10 backdrop-blur-md bg-[var(--ds-surface-raised)] py-2">
-              📋 {t('pos.services')}
-            </h2>
+            <div className="flex items-center justify-between gap-2 sticky top-0 z-10 backdrop-blur-md bg-[var(--ds-surface-raised)] py-2">
+              <h2 className="ds-section-title">📋 {t('pos.services')}</h2>
+              <button
+                type="button"
+                onClick={() => setShowManual(true)}
+                className="ds-btn ds-btn--ghost text-xs px-3 py-1.5 flex items-center gap-1"
+              >
+                <Plus size={14} /> {t('pos.manual_service')}
+              </button>
+            </div>
 
             <Skeleton
               loading={servicesLoading}
@@ -1087,6 +1139,39 @@ export const POS: React.FC = () => {
                 </motion.p>
               )}
             </AnimatePresence>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Service typed at the counter: name and price, then straight into the cart */}
+      <Modal isOpen={showManual} onClose={() => setShowManual(false)} title={t('pos.manual_service')} size="sm">
+        <div className="space-y-3">
+          <p className="text-xs text-gray-400">{t('pos.manual_hint')}</p>
+          <input
+            value={manualName}
+            onChange={(e) => setManualName(e.target.value)}
+            placeholder={t('pos.manual_name')}
+            className="w-full px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm placeholder:text-gray-500"
+          />
+          <input
+            value={manualPrice}
+            onChange={(e) => setManualPrice(e.target.value)}
+            inputMode="decimal"
+            placeholder={t('pos.manual_price')}
+            className="w-full px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm placeholder:text-gray-500"
+          />
+          <div className="flex items-center gap-2 justify-end">
+            <button type="button" onClick={() => setShowManual(false)} className="px-4 py-2 bg-white/10 text-white text-sm rounded-[var(--ds-radius-sm)]">
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={addManualService}
+              disabled={savingManual}
+              className="ds-btn ds-btn--primary px-4 py-2 text-sm disabled:opacity-40"
+            >
+              {savingManual ? t('pos.working') : t('pos.manual_add')}
+            </button>
           </div>
         </div>
       </Modal>

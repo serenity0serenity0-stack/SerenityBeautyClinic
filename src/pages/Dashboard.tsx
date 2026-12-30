@@ -23,7 +23,7 @@ export const Dashboard: React.FC = () => {
   const { t, i18n } = useTranslation()
   const { clinicId } = useAuth()
   const today = getEgyptDateString()
-  const { credit: todayCredit } = useCreditInRange(today, today)
+  const { credit: todayCredit, paid: todayDuePaid } = useCreditInRange(today, today)
   const queryClient = useQueryClient()
   // Dashboard KPIs only need the current calendar month, not 90 days of data.
   const monthStart = `${getEgyptDateString().slice(0, 7)}-01`
@@ -196,6 +196,13 @@ export const Dashboard: React.FC = () => {
           loading={transLoading}
         />
         <KPICard
+          title={t('dashboard.today_due_paid')}
+          value={todayDuePaid}
+          icon={Wallet}
+          money
+          loading={transLoading}
+        />
+        <KPICard
           title={t('dashboard.clients_today')}
           value={todayClients}
           icon={Users}
@@ -216,7 +223,11 @@ export const Dashboard: React.FC = () => {
         />
         <KPICard
           title={t('dashboard.daily_net')}
-          value={todayRevenue - todayExpenses}
+          // Cash in today, exactly: revenue, minus the invoices put on account
+          // (no money arrived for those), minus today's expenses, plus what was
+          // collected against earlier dues. Revenue is recognised once at
+          // invoice time, so nothing here is counted twice.
+          value={todayRevenue - todayCredit - todayExpenses + todayDuePaid}
           icon={TrendingUp}
           money
           loading={transLoading || expLoading}

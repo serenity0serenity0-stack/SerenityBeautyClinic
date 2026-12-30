@@ -114,7 +114,8 @@
     "last_updated": "آخر تحديث",
     "no_transactions": "لا توجد معاملات بعد",
     "unknown_client": "عميل غير معروف",
-    "today_credit": "الآجل النهاردة"
+    "today_credit": "الآجل النهاردة",
+    "today_due_paid": "إيراد استحقاق النهاردة"
   },
   "pos": {
     "title": "كاشير",
@@ -201,7 +202,17 @@
     "package": "باقة",
     "paid_now": "المدفوع الآن",
     "paid_now_hint": "لو العميل دفع جزء دلوقتي، اكتبه هنا. الباقي بيتسجل على رصيده.",
-    "paid_now_invalid": "المبلغ المدفوع أكبر من الإجمالي"
+    "paid_now_invalid": "المبلغ المدفوع أكبر من الإجمالي",
+    "manual_service": "خدمة مخصصة",
+    "manual_hint": "اكتب اسم الخدمة والسعر. هتتحفظ كخدمة في القائمة وتظهر بالاسم ده على الإيصال وفي التحليلات.",
+    "manual_name": "اسم الخدمة",
+    "manual_price": "السعر",
+    "manual_add": "إضافة للسلة",
+    "manual_saved": "اتضافت الخدمة",
+    "manual_failed": "مقدرناش نحفظ الخدمة",
+    "manual_name_required": "اكتب اسم الخدمة",
+    "manual_price_required": "اكتب سعر صحيح",
+    "manual_category": "خدمات مخصصة"
   },
   "clients": {
     "title": "العملاء",
@@ -358,7 +369,12 @@
     "write_off": "إعفاء من المبلغ",
     "write_off_confirm": "تأكيد إعفاء {{amount}} من رصيد العميل؟",
     "write_off_saved": "تم تسجيل الإعفاء",
-    "no_balance_hint": "مفيش مستحقات على العميل — تقدر تضيف مستحق جديد من زرار «إضافة مستحق»."
+    "no_balance_hint": "مفيش مستحقات على العميل — تقدر تضيف مستحق جديد من زرار «إضافة مستحق».",
+    "write_off_moved": "إسقاط المستحق بقى في السجلات اليومية، وتقدر تعدله أو تحذفه من هناك.",
+    "owed_only": "عليهم آجل",
+    "owed_total": "إجمالي الآجل على العملاء",
+    "owed_count": "{{count}} عميل",
+    "owed_none": "مفيش عملاء عليهم آجل"
   },
   "services": {
     "title": "الخدمات والأسعار",
@@ -549,7 +565,10 @@
       "clients": "{{name}} في المقدمة بـ {{amount}} على {{times}} فاتورة."
     },
     "delivered": "خدمات مُنفَّذة",
-    "credit": "الآجل"
+    "credit": "الآجل",
+    "due_paid": "إيراد استحقاق",
+    "credit_granted": "آجل اتحط في الفترة",
+    "credit_outstanding": "آجل لسه على العملاء"
   },
   "settings": {
     "title": "الإعدادات",
@@ -958,7 +977,26 @@
     "f_reason": "السبب",
     "added_to_balance": "إضافة إلى الرصيد",
     "deducted_from_balance": "خصم من الرصيد",
-    "balance_arrow": "رصيد:"
+    "balance_arrow": "رصيد:",
+    "write_off_action": "إسقاط مستحق",
+    "write_off_edit": "تعديل إسقاط المستحق",
+    "write_off_hint": "إسقاط المستحق مش إيراد — هو تعديل على حساب العميل، وبيتسجل في سجل اليوم وتقدر تعدله أو تحذفه.",
+    "badge_due_payment": "إيراد استحقاق",
+    "badge_write_off": "إسقاط مستحق",
+    "due_payment_title": "إيراد استحقاق من العميل {{name}}",
+    "due_payment_sub": "دفعة على رصيد العميل",
+    "write_off_title": "إسقاط مستحق للعميل {{name}}",
+    "write_off_sub": "مبلغ اتعفى عنه",
+    "due_payment_kind": "دفعة على الحساب (إيراد)",
+    "write_off_kind": "إسقاط مستحق (تعديل)",
+    "pick_client": "اختر العميل",
+    "pick_client_error": "اختر العميل الأول",
+    "amount_error": "اكتب مبلغ صحيح",
+    "write_off_saved": "اتسجل إسقاط المستحق",
+    "write_off_updated": "اتعدل إسقاط المستحق",
+    "write_off_error": "مقدرناش نحفظ",
+    "f_note": "ملاحظة",
+    "edit": "تعديل"
   },
   "staff": {
     "ok_deleted": "✅ تم حذف الطبيب بنجاح",

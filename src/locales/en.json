@@ -126,7 +126,8 @@
     "last_updated": "Last Updated",
     "no_transactions": "No transactions yet",
     "unknown_client": "Unknown Client",
-    "today_credit": "On credit today"
+    "today_credit": "On credit today",
+    "today_due_paid": "Balance payments today"
   },
   "pos": {
     "title": "Cashier",
@@ -213,7 +214,17 @@
     "package": "Package",
     "paid_now": "Paid now",
     "paid_now_hint": "If the client hands over part of it now, type it here. The rest goes on their balance.",
-    "paid_now_invalid": "The amount paid is more than the total"
+    "paid_now_invalid": "The amount paid is more than the total",
+    "manual_service": "Custom service",
+    "manual_hint": "Type a name and a price. It is saved as a service, so the receipt, the analytics and the next sale all carry that name.",
+    "manual_name": "Service name",
+    "manual_price": "Price",
+    "manual_add": "Add to cart",
+    "manual_saved": "Service added",
+    "manual_failed": "Could not save the service",
+    "manual_name_required": "Type a service name",
+    "manual_price_required": "Type a valid price",
+    "manual_category": "Custom services"
   },
   "clients": {
     "title": "Clients",
@@ -370,7 +381,12 @@
     "write_off": "Write off",
     "write_off_confirm": "Write off {{amount}} from this client?",
     "write_off_saved": "Write-off recorded",
-    "no_balance_hint": "Nothing owed on this client. Use Add charge to start a balance."
+    "no_balance_hint": "Nothing owed on this client. Use Add charge to start a balance.",
+    "write_off_moved": "Writing off a debt now lives in Daily Logs, where you can edit or delete it.",
+    "owed_only": "Who owes",
+    "owed_total": "Total owed by clients",
+    "owed_count": "{{count}} clients",
+    "owed_none": "No client owes anything"
   },
   "services": {
     "title": "Services & prices",
@@ -561,7 +577,10 @@
       "clients": "{{name}} is first with {{amount}} over {{times}} invoices."
     },
     "delivered": "Services delivered",
-    "credit": "On credit"
+    "credit": "On credit",
+    "due_paid": "Balance payments",
+    "credit_granted": "Credit granted in period",
+    "credit_outstanding": "Still owed by clients"
   },
   "settings": {
     "title": "Settings",
@@ -955,7 +974,26 @@
     "f_reason": "Reason",
     "added_to_balance": "Added to balance",
     "deducted_from_balance": "Deducted from balance",
-    "balance_arrow": "Balance:"
+    "balance_arrow": "Balance:",
+    "write_off_action": "Write off a debt",
+    "write_off_edit": "Edit write-off",
+    "write_off_hint": "A write-off is not income. It is an adjustment to a client account, recorded here so you can edit or delete it.",
+    "badge_due_payment": "Balance payment",
+    "badge_write_off": "Write-off",
+    "due_payment_title": "Balance payment from {{name}}",
+    "due_payment_sub": "Paid against what the client owed",
+    "write_off_title": "Debt written off for {{name}}",
+    "write_off_sub": "Amount forgiven",
+    "due_payment_kind": "Payment against a balance (income)",
+    "write_off_kind": "Write-off (adjustment)",
+    "pick_client": "Choose a client",
+    "pick_client_error": "Choose a client first",
+    "amount_error": "Enter a valid amount",
+    "write_off_saved": "Write-off recorded",
+    "write_off_updated": "Write-off updated",
+    "write_off_error": "Could not save",
+    "f_note": "Note",
+    "edit": "Edit"
   },
   "staff": {
     "ok_deleted": "✅ Doctor deleted",

@@ -12,12 +12,13 @@ import {
   type DailyAdjustment,
   type ActivityType,
   type DailyInvoiceLine,
+  type DailyDuesEntry,
 } from '../db/hooks/useDailyRecords'
 import { getEgyptDateString, getEgyptFormattedDate } from '../utils/egyptTime'
 import { useAuth } from '../hooks/useAuth'
 import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../utils/formatCurrency'
-import { formatClock } from '../utils/formatCurrency'
+import { formatClock, formatStamp } from '../utils/formatCurrency'
 import { useTransactions } from '../db/hooks/useTransactions'
 import {
   ShoppingCart,
@@ -26,6 +27,8 @@ import {
   CreditCard,
   FileText,
   Scale,
+  HandCoins,
+  Undo2,
   Search,
   Filter,
   X,
@@ -83,18 +86,44 @@ export const DailyLogs: React.FC = () => {
   const [invoiceFilter, setInvoiceFilter] = useState<string>('')
   const [showFilters, setShowFilters] = useState(false)
   const [detail, setDetail] = useState<{
-    type: ActivityType
+    type: ActivityType | 'duePayment' | 'writeOff'
     tx?: DailyTransaction
     visit?: DailyVisit
     adj?: DailyAdjustment
+    due?: DailyDuesEntry
   } | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<{ type: 'transaction' | 'consumption'; id: string } | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{ type: 'transaction' | 'consumption' | 'due'; id: string } | null>(null)
+
+  // Writing off a debt lives here, not in the client sheet: it is an adjustment
+  // to a day's record, and it has to be editable and deletable like one.
+  const [writeOffForm, setWriteOffForm] = useState<{ clientId: string; amount: string; note: string } | null>(null)
+  const [savingWriteOff, setSavingWriteOff] = useState(false)
+  const [editingWriteOff, setEditingWriteOff] = useState<DailyDuesEntry | null>(null)
+  const [editWriteOffForm, setEditWriteOffForm] = useState({ amount: '', note: '' })
+  const [clientOptions, setClientOptions] = useState<{ id: string; name: string }[]>([])
+
+
   const [deleting, setDeleting] = useState(false)
   const [editingSale, setEditingSale] = useState<DailyTransaction | null>(null)
   const [editForm, setEditForm] = useState({ total: '', payment_method: 'cash', description: '' })
   const [savingEdit, setSavingEdit] = useState(false)
 
-  const { user } = useAuth()
+  const { user, clinicId } = useAuth()
+  // Names for the write-off picker. Loaded once, only when the picker is opened.
+  useEffect(() => {
+    if (!writeOffForm || clientOptions.length > 0 || !clinicId) return
+    import('../db/supabase').then(({ supabase }) => {
+      supabase
+        .from('clients')
+        .select('id, name')
+        .eq('clinic_id', clinicId)
+        .order('name', { ascending: true })
+        .limit(500)
+        .then(({ data }) => {
+          if (data) setClientOptions(data as { id: string; name: string }[])
+        })
+    }).catch(() => {})
+  }, [writeOffForm, clientOptions.length, clinicId])
   const { updateTransaction } = useTransactions()
   const ADMIN_ID = '9bf6605a-db64-4024-9245-f23ef16cae37'
   const [isAdmin, setIsAdmin] = useState(false)
@@ -108,8 +137,11 @@ export const DailyLogs: React.FC = () => {
     }).catch(() => {})
   }, [user])
 
-  const { sales, visits, consumptions, adjustments, duesPayments, loading, error, fetchRecords, clientNames, deleteRecord } =
-    useDailyRecords()
+  const {
+    sales, visits, consumptions, adjustments, duesPayments, duesWriteOffs,
+    loading, error, fetchRecords, clientNames, deleteRecord,
+    createWriteOff, updateWriteOff, deleteWriteOff,
+  } = useDailyRecords()
 
   // Debounce search
   useEffect(() => {
@@ -178,12 +210,20 @@ export const DailyLogs: React.FC = () => {
     const fInvoices = fSales
     const fPayments = fSales
 
-    const summary = computeSummary(fSales, fVisits, duesPayments)
+    // Money received against a balance, and debts written off that day.
+    let fDuesPayments = duesPayments
+    let fDuesWriteOffs = duesWriteOffs
+    if (q) {
+      fDuesPayments = fDuesPayments.filter((d: any) => [clientName(d.client_id), d.note].some((x) => dm(x).includes(q)))
+      fDuesWriteOffs = fDuesWriteOffs.filter((d: any) => [clientName(d.client_id), d.note].some((x) => dm(x).includes(q)))
+    }
 
-    return { fSales, fVisits, fConsumptions, fAdjustments, fInvoices, fPayments, summary }
-  }, [sales, visits, consumptions, adjustments, debouncedSearch, invoiceFilter, doctorFilter, paymentFilter, clientNames])
+    const summary = computeSummary(fSales, fVisits, fDuesPayments)
 
-  const { fSales, fVisits, fConsumptions, fAdjustments, fInvoices, fPayments, summary } = filtered
+    return { fSales, fVisits, fConsumptions, fAdjustments, fInvoices, fPayments, fDuesPayments, fDuesWriteOffs, summary }
+  }, [sales, visits, consumptions, adjustments, duesPayments, duesWriteOffs, debouncedSearch, invoiceFilter, doctorFilter, paymentFilter, clientNames])
+
+  const { fSales, fVisits, fConsumptions, fAdjustments, fInvoices, fPayments, fDuesPayments, fDuesWriteOffs, summary } = filtered
 
   const money = (n?: number | null) => formatMoney(n ?? 0, i18n.language)
   const fmtTime = (t?: string | null) => (t ? formatClock(t, i18n.language) : '—')
@@ -197,9 +237,15 @@ export const DailyLogs: React.FC = () => {
       fAdjustments.forEach((a) =>
         items.push({ key: `adj:${a.id}`, ts: new Date(a.created_at || 0).getTime() })
       )
+      fDuesPayments.forEach((d) =>
+        items.push({ key: `duepay:${d.id}`, ts: new Date(d.created_at || 0).getTime() })
+      )
+      fDuesWriteOffs.forEach((d) =>
+        items.push({ key: `dueoff:${d.id}`, ts: new Date(d.created_at || 0).getTime() })
+      )
     }
     return items.sort((a, b) => b.ts - a.ts)
-  }, [fSales, fVisits, fAdjustments, invoiceFilter])
+  }, [fSales, fVisits, fAdjustments, fDuesPayments, fDuesWriteOffs, invoiceFilter])
 
   const hasActiveFilters = search !== '' || doctorFilter !== '' || paymentFilter !== '' || invoiceFilter !== ''
 
@@ -210,11 +256,48 @@ export const DailyLogs: React.FC = () => {
     setInvoiceFilter('')
   }
 
+  const saveWriteOff = async () => {
+    if (!writeOffForm?.clientId) { toast.error(t('dailylogs.pick_client_error')); return }
+    const amount = parseFloat(writeOffForm.amount)
+    if (!Number.isFinite(amount) || amount <= 0) { toast.error(t('dailylogs.amount_error')); return }
+    setSavingWriteOff(true)
+    try {
+      await createWriteOff({
+        clientId: writeOffForm.clientId,
+        amount,
+        note: writeOffForm.note,
+        day: selectedDate,
+      })
+      toast.success(t('dailylogs.write_off_saved'))
+      setWriteOffForm(null)
+      fetchRecords(selectedDate)
+    } catch (err: any) {
+      toast.error(err?.message || t('dailylogs.write_off_error'))
+    } finally {
+      setSavingWriteOff(false)
+    }
+  }
+
+  const saveWriteOffEdit = async () => {
+    if (!editingWriteOff) return
+    const amount = parseFloat(editWriteOffForm.amount)
+    if (!Number.isFinite(amount) || amount <= 0) { toast.error(t('dailylogs.amount_error')); return }
+    try {
+      await updateWriteOff(editingWriteOff.id, { amount, note: editWriteOffForm.note.trim() || null })
+      toast.success(t('dailylogs.write_off_updated'))
+      setEditingWriteOff(null)
+      fetchRecords(selectedDate)
+    } catch (err: any) {
+      toast.error(err?.message || t('dailylogs.write_off_error'))
+    }
+  }
+
   const confirmDelete = async () => {
     if (!pendingDelete) return
     setDeleting(true)
     try {
-      await deleteRecord(pendingDelete.type, pendingDelete.id)
+      if (pendingDelete.type === 'due') await deleteWriteOff(pendingDelete.id)
+      else await deleteRecord(pendingDelete.type, pendingDelete.id)
       toast.success(t('dailylogs.deleted_reversed'))
       setDetail(null)
       setPendingDelete(null)
@@ -330,6 +413,14 @@ export const DailyLogs: React.FC = () => {
             <Filter size={16} />
             {t('dailylogs.filter')}
             {hasActiveFilters && <span className="w-2 h-2 rounded-full bg-gold-400" />}
+          </button>
+
+          <button
+            onClick={() => setWriteOffForm({ clientId: '', amount: '', note: '' })}
+            className="flex items-center gap-2 px-4 py-2 rounded-[var(--ds-radius-sm)] border border-amber-400/40 bg-amber-500/15 text-amber-300 text-sm hover:bg-amber-500/25 transition"
+          >
+            <Undo2 size={16} />
+            {t('dailylogs.write_off_action')}
           </button>
         </div>
 
@@ -488,6 +579,43 @@ export const DailyLogs: React.FC = () => {
                     />
                   )
                 }
+                if (type === 'duepay') {
+                  const d = fDuesPayments.find((x) => x.id === id)
+                  if (!d) return null
+                  return (
+                    <ActivityRow
+                      key={item.key}
+                      icon={HandCoins}
+                      accent="text-emerald-400"
+                      badge={t('dailylogs.badge_due_payment')}
+                      badgeClass="bg-emerald-500/15 text-emerald-300 border-emerald-400/30"
+                      title={t('dailylogs.due_payment_title', { name: clientName(d.client_id) })}
+                      time={formatClock(d.created_at, i18n.language)}
+                      subtitle={d.note || t('dailylogs.due_payment_sub')}
+                      trailing={<p className="text-emerald-400 font-bold">{money(d.amount)}</p>}
+                      onClick={() => setDetail({ type: 'duePayment', due: d })}
+                    />
+                  )
+                }
+                if (type === 'dueoff') {
+                  const d = fDuesWriteOffs.find((x) => x.id === id)
+                  if (!d) return null
+                  return (
+                    <ActivityRow
+                      key={item.key}
+                      icon={Undo2}
+                      accent="text-amber-400"
+                      badge={t('dailylogs.badge_write_off')}
+                      badgeClass="bg-amber-500/15 text-amber-300 border-amber-400/30"
+                      title={t('dailylogs.write_off_title', { name: clientName(d.client_id) })}
+                      time={formatClock(d.created_at, i18n.language)}
+                      subtitle={d.note || t('dailylogs.write_off_sub')}
+                      trailing={<p className="text-amber-300 font-bold">{money(d.amount)}</p>}
+                      onClick={() => setDetail({ type: 'writeOff', due: d })}
+                      onDelete={() => setPendingDelete({ type: 'due', id: d.id })}
+                    />
+                  )
+                }
                 const adj = fAdjustments.find((a) => a.id === id)
                 if (!adj) return null
                 return (
@@ -498,7 +626,7 @@ export const DailyLogs: React.FC = () => {
                     badge={t('dailylogs.badge_adjustment')}
                     badgeClass="bg-orange-500/15 text-orange-300 border-orange-400/30"
                     title={clientName(adj.client_id)}
-                    time={fmtTime(adj.created_at ? adj.created_at.slice(11, 16) : '')}
+                    time={formatClock(adj.created_at, i18n.language)}
                     subtitle={`${adj.service_name || t('dailylogs.balance')} · ${adj.delta > 0 ? '+' : ''}${adj.delta}`}
                     trailing={
                       <p className={`font-bold ${adj.delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -601,6 +729,24 @@ export const DailyLogs: React.FC = () => {
 
           {activeTab === 'payments' && (
             <div className="space-y-3">
+              {fDuesPayments.map((d) => (
+                <ActivityRow
+                  key={`p-due-${d.id}`}
+                  icon={HandCoins}
+                  accent="text-emerald-400"
+                  badge={t('dailylogs.badge_due_payment')}
+                  badgeClass="bg-emerald-500/15 text-emerald-300 border-emerald-400/30"
+                  title={t('dailylogs.due_payment_title', { name: clientName(d.client_id) })}
+                  time={formatClock(d.created_at, i18n.language)}
+                  subtitle={d.note || t('dailylogs.due_payment_sub')}
+                  trailing={<p className="text-emerald-400 font-bold">{money(d.amount)}</p>}
+                  onClick={() => setDetail({ type: 'duePayment', due: d })}
+                />
+              ))}
+            </div>
+          )}
+          {activeTab === 'payments' && (
+            <div className="space-y-3">
               {(fPayments || []).length === 0 && <EmptyState text={t('dailylogs.no_payments')} />}
               {(fPayments || []).map((tx) => (
                 <ActivityRow
@@ -624,6 +770,25 @@ export const DailyLogs: React.FC = () => {
 
           {activeTab === 'adjustments' && (
             <div className="space-y-3">
+              {fDuesWriteOffs.map((d) => (
+                <ActivityRow
+                  key={`w-due-${d.id}`}
+                  icon={Undo2}
+                  accent="text-amber-400"
+                  badge={t('dailylogs.badge_write_off')}
+                  badgeClass="bg-amber-500/15 text-amber-300 border-amber-400/30"
+                  title={t('dailylogs.write_off_title', { name: clientName(d.client_id) })}
+                  time={formatClock(d.created_at, i18n.language)}
+                  subtitle={d.note || t('dailylogs.write_off_sub')}
+                  trailing={<p className="text-amber-300 font-bold">{money(d.amount)}</p>}
+                  onClick={() => setDetail({ type: 'writeOff', due: d })}
+                  onDelete={() => setPendingDelete({ type: 'due', id: d.id })}
+                />
+              ))}
+            </div>
+          )}
+          {activeTab === 'adjustments' && (
+            <div className="space-y-3">
               {fAdjustments.length === 0 && <EmptyState text={t('dailylogs.no_adjustments')} />}
               {fAdjustments.map((adj) => (
                 <ActivityRow
@@ -633,7 +798,7 @@ export const DailyLogs: React.FC = () => {
                   badge={t('dailylogs.badge_adjustment')}
                   badgeClass="bg-orange-500/15 text-orange-300 border-orange-400/30"
                   title={clientName(adj.client_id)}
-                  time={fmtTime(adj.created_at ? adj.created_at.slice(11, 16) : '')}
+                  time={formatClock(adj.created_at, i18n.language)}
                   subtitle={`${adj.service_name || t('dailylogs.balance')} · ${adj.delta > 0 ? t('dailylogs.added') : t('dailylogs.deducted')}`}
                   trailing={
                     <p className={`font-bold ${adj.delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -649,7 +814,104 @@ export const DailyLogs: React.FC = () => {
       </Skeleton>
 
       {/* Detail Drawer / Bottom Sheet */}
-      <DetailPanel detail={detail} onClose={() => setDetail(null)} clientName={clientName} isAdmin={isAdmin} onEditSale={(tx) => { setEditingSale(tx); setEditForm({ total: String(tx.total ?? 0), payment_method: tx.payment_method || 'cash', description: tx.description || '' }); setDetail(null) }} />
+      <DetailPanel
+        detail={detail}
+        onClose={() => setDetail(null)}
+        clientName={clientName}
+        isAdmin={isAdmin}
+        onEditSale={(tx) => { setEditingSale(tx); setEditForm({ total: String(tx.total ?? 0), payment_method: tx.payment_method || 'cash', description: tx.description || '' }); setDetail(null) }}
+        onEditWriteOff={(due) => { setEditingWriteOff(due); setEditWriteOffForm({ amount: String(due.amount), note: due.note || '' }); setDetail(null) }}
+        onDeleteWriteOff={(due) => { setPendingDelete({ type: 'due', id: due.id }); setDetail(null) }}
+      />
+
+      {/* Write off a debt: created here, editable and deletable like any other day's entry */}
+      {writeOffForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-[var(--ds-border)] rounded-[var(--ds-radius-lg)] p-6 w-full max-w-md space-y-4">
+            <h3 className="text-lg font-bold text-white">{t('dailylogs.write_off_action')}</h3>
+            <p className="text-xs text-gray-400">{t('dailylogs.write_off_hint')}</p>
+            <div>
+              <label className="block text-gray-300 text-xs mb-1">{t('dailylogs.f_client')}</label>
+              <select
+                value={writeOffForm.clientId}
+                onChange={(e) => setWriteOffForm({ ...writeOffForm, clientId: e.target.value })}
+                className="w-full bg-slate-900 border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] px-3 py-2 text-white text-sm"
+              >
+                <option value="">{t('dailylogs.pick_client')}</option>
+                {clientOptions.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-gray-300 text-xs mb-1">{t('dailylogs.f_value')}</label>
+              <input
+                value={writeOffForm.amount}
+                onChange={(e) => setWriteOffForm({ ...writeOffForm, amount: e.target.value })}
+                inputMode="decimal"
+                className="w-full bg-slate-900 border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] px-3 py-2 text-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-gray-300 text-xs mb-1">{t('dailylogs.f_note')}</label>
+              <input
+                value={writeOffForm.note}
+                onChange={(e) => setWriteOffForm({ ...writeOffForm, note: e.target.value })}
+                className="w-full bg-slate-900 border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] px-3 py-2 text-white text-sm"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button onClick={() => setWriteOffForm(null)} className="px-4 py-2 rounded-[var(--ds-radius-sm)] bg-white/10 text-white text-sm">
+                {t('dailylogs.cancel')}
+              </button>
+              <button
+                onClick={saveWriteOff}
+                disabled={savingWriteOff}
+                className="px-4 py-2 rounded-[var(--ds-radius-sm)] bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-sm font-semibold"
+              >
+                {savingWriteOff ? t('dailylogs.saving') : t('dailylogs.save')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit an existing write-off */}
+      {editingWriteOff && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-[var(--ds-border)] rounded-[var(--ds-radius-lg)] p-6 w-full max-w-md space-y-4">
+            <h3 className="text-lg font-bold text-white">{t('dailylogs.write_off_edit')}</h3>
+            <div>
+              <label className="block text-gray-300 text-xs mb-1">{t('dailylogs.f_value')}</label>
+              <input
+                value={editWriteOffForm.amount}
+                onChange={(e) => setEditWriteOffForm({ ...editWriteOffForm, amount: e.target.value })}
+                inputMode="decimal"
+                className="w-full bg-slate-900 border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] px-3 py-2 text-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-gray-300 text-xs mb-1">{t('dailylogs.f_note')}</label>
+              <input
+                value={editWriteOffForm.note}
+                onChange={(e) => setEditWriteOffForm({ ...editWriteOffForm, note: e.target.value })}
+                className="w-full bg-slate-900 border border-[var(--ds-border)] rounded-[var(--ds-radius-sm)] px-3 py-2 text-white text-sm"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button onClick={() => setEditingWriteOff(null)} className="px-4 py-2 rounded-[var(--ds-radius-sm)] bg-white/10 text-white text-sm">
+                {t('dailylogs.cancel')}
+              </button>
+              <button
+                onClick={saveWriteOffEdit}
+                className="px-4 py-2 rounded-[var(--ds-radius-sm)] bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold"
+              >
+                {t('dailylogs.save')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Confirmation */}
       <ConfirmDialog
@@ -728,9 +990,9 @@ export const DailyLogs: React.FC = () => {
       case 'sales': return fSales.length
       case 'visits': return fVisits.length
       case 'consumption': return fConsumptions.length
-      case 'payments': return fPayments.length
+      case 'payments': return fPayments.length + fDuesPayments.length
       case 'invoices': return fInvoices.length
-      case 'adjustments': return fAdjustments.length
+      case 'adjustments': return fAdjustments.length + fDuesWriteOffs.length
       default: return 0
     }
   }
@@ -892,14 +1154,18 @@ function DetailPanel({
   clientName,
   isAdmin,
   onEditSale,
+  onEditWriteOff,
+  onDeleteWriteOff,
 }: {
-  detail: { type: ActivityType; tx?: DailyTransaction; visit?: DailyVisit; adj?: DailyAdjustment } | null
+  detail: { type: ActivityType | 'duePayment' | 'writeOff'; tx?: DailyTransaction; visit?: DailyVisit; adj?: DailyAdjustment; due?: DailyDuesEntry } | null
   onClose: () => void
   clientName: (id?: string | null) => string
   isAdmin?: boolean
   onEditSale?: (tx: DailyTransaction) => void
+  onEditWriteOff?: (due: DailyDuesEntry) => void
+  onDeleteWriteOff?: (due: DailyDuesEntry) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   if (!detail) return null
   const isDrawer = typeof window !== 'undefined' && window.innerWidth >= 1024
 
@@ -927,7 +1193,7 @@ function DetailPanel({
           >
             <div className="p-6">
               <div className="flex items-center justify-between mb-5">
-                <h2 className="ds-section-title">{titleFor(detail.type, t)}</h2>
+                <h2 className="ds-section-title">{titleFor(detail.type as ActivityType, t)}</h2>
                 <button onClick={onClose} className="p-2 hover:bg-[var(--ds-surface-raised)] rounded-full transition">
                   <X size={20} className="text-gray-400" />
                 </button>
@@ -936,6 +1202,41 @@ function DetailPanel({
               <div className="space-y-6 text-sm">
                 {detail.tx && <SaleDetail tx={detail.tx} clientName={clientName} isAdmin={isAdmin} onEdit={onEditSale} />}
                 {detail.visit && <VisitDetail visit={detail.visit} clientName={clientName} />}
+                {detail.due && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <Field label={t('dailylogs.f_client')}>{clientName(detail.due.client_id)}</Field>
+                    <Field label={t('dailylogs.f_value')}>
+                      <span className={`font-bold ${detail.due.kind === 'payment' ? 'text-emerald-400' : 'text-amber-300'}`}>
+                        {formatMoney(detail.due.amount, i18n.language)}
+                      </span>
+                    </Field>
+                    <Field label={t('dailylogs.f_date')}>{formatStamp(detail.due.created_at, i18n.language)}</Field>
+                    <Field label={t('dailylogs.f_direction')}>
+                      {detail.due.kind === 'payment' ? t('dailylogs.due_payment_kind') : t('dailylogs.write_off_kind')}
+                    </Field>
+                    {detail.due.note && (
+                      <div className="col-span-2">
+                        <Field label={t('dailylogs.f_note')}>{detail.due.note}</Field>
+                      </div>
+                    )}
+                    {detail.type === 'writeOff' && (
+                      <div className="col-span-2 flex items-center gap-2 pt-3 border-t border-[var(--ds-border)]">
+                        <button
+                          onClick={() => onEditWriteOff?.(detail.due!)}
+                          className="px-3 py-1.5 rounded-[var(--ds-radius-sm)] bg-white/10 text-white text-xs"
+                        >
+                          {t('dailylogs.edit')}
+                        </button>
+                        <button
+                          onClick={() => onDeleteWriteOff?.(detail.due!)}
+                          className="px-3 py-1.5 rounded-[var(--ds-radius-sm)] bg-red-600/80 text-white text-xs"
+                        >
+                          {t('dailylogs.delete')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {detail.adj && <AdjustmentDetail adj={detail.adj} clientName={clientName} />}
               </div>
             </div>
@@ -1083,7 +1384,7 @@ function VisitDetail({ visit, clientName }: { visit: DailyVisit; clientName: (id
 }
 
 function AdjustmentDetail({ adj, clientName }: { adj: DailyAdjustment; clientName: (id?: string | null) => string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <>
       <div className="grid grid-cols-2 gap-4">
@@ -1096,7 +1397,7 @@ function AdjustmentDetail({ adj, clientName }: { adj: DailyAdjustment; clientNam
           </span>
         </Field>
         <Field label={t('dailylogs.f_direction')}>{adj.delta > 0 ? t('dailylogs.added_to_balance') : t('dailylogs.deducted_from_balance')}</Field>
-        <Field label={t('dailylogs.f_date')}>{adj.created_at ? adj.created_at.slice(0, 16) : '—'}</Field>
+        <Field label={t('dailylogs.f_date')}>{adj.created_at ? formatStamp(adj.created_at, i18n.language) : '—'}</Field>
       </div>
       {adj.reason && (
         <div className="pt-4 border-t border-[var(--ds-border)]">

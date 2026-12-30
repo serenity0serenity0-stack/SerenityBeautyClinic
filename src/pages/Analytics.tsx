@@ -84,7 +84,8 @@ export const Analytics: React.FC = () => {
 
   const loading = fromRpc ? false : txLoading || exLoading
   const isDay = range === 'day'
-  const { credit } = useCreditInRange(dateFrom, dateTo)
+  // One number for آجل: what clients still owe right now, net of payments and write-offs.
+  const { outstanding: creditOutstanding } = useCreditInRange(dateFrom, dateTo)
 
   const selectPreset = (key: RangeKey) => {
     if (key === 'custom' && range !== 'custom') {
@@ -238,7 +239,7 @@ export const Analytics: React.FC = () => {
           value={formatMoney(model.totals.net, language)}
           valueClass={model.totals.net >= 0 ? 'text-emerald-400' : 'text-red-400'}
         />
-        <KpiCard label={t('analytics.credit')} value={formatMoney(credit, language)} />
+        <KpiCard label={t('analytics.credit')} value={formatMoney(creditOutstanding, language)} />
         <KpiCard label={t('analytics.total_transactions')} value={formatCount(model.totals.invoices, language)} />
         <KpiCard label={t('analytics.delivered')} value={formatCount(model.totals.delivered, language)} />
         <KpiCard label={t('analytics.unique_clients')} value={formatCount(model.totals.clients, language)} />

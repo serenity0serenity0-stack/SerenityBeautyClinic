@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { ConsumeBalanceDialog } from '../components/ui/ConsumeBalanceDialog'
 import { useClients } from '../db/hooks/useClients'
 import { useClientDues } from '../db/hooks/useClientDues'
+import { useAuth } from '../hooks/useAuth'
 import { useTransactions } from '../db/hooks/useTransactions'
 import { useBarbers } from '../db/hooks/useBarbers'
 import { useCustomerNotes } from '../db/hooks/useCustomerNotes'
@@ -24,8 +25,9 @@ type SortBy = 'name' | 'visits' | 'spent' | 'owed' | 'recent'
 
 export const Clients: React.FC = () => {
   const { t, i18n } = useTranslation()
+  const { clinicId } = useAuth()
   const { clients, loading: clientsLoading, duesSupported, totalCount, page, totalPages, setPage, addClient, updateClient, deleteClient, searchClients } = useClients()
-  const { ledger: clientDues, supported: duesTableSupported, fetchDues, recordPayment, recordCharge, recordWriteOff } = useClientDues()
+  const { ledger: clientDues, supported: duesTableSupported, fetchDues, recordPayment, recordCharge } = useClientDues()
   const { getTransactionsByclient_id } = useTransactions()
   const { barbers, fetchBarbers } = useBarbers()
   const { notes, fetchNotes, addNote, updateNote, deleteNote } = useCustomerNotes()
@@ -45,7 +47,6 @@ export const Clients: React.FC = () => {
   const [dueAmount, setDueAmount] = useState('')
   const [dueNote, setDueNote] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
-  const [confirmWriteOff, setConfirmWriteOff] = useState(false)
   const [showChargeForm, setShowChargeForm] = useState(false)
   const [formData, setFormData] = useState({ name: '', phone: '', email: '', birthday: '', is_vip: false })
   const [editFormData, setEditFormData] = useState({ name: '', phone: '', email: '', birthday: '', is_vip: false })
@@ -74,6 +75,11 @@ export const Clients: React.FC = () => {
   const [vipFilter, setVipFilter] = useState<'all' | 'vip' | 'regular'>('all')
   const [birthdayMonth, setBirthdayMonth] = useState<string>('')
   const [sortBy, setSortBy] = useState<SortBy>('recent')
+  // "Who owes": every client with a balance above zero, biggest debt first, so he
+  // can ring them in one go. Fetched separately because the list below is paged.
+  const [owedOnly, setOwedOnly] = useState(false)
+  const [owingClients, setOwingClients] = useState<any[]>([])
+  const [owingLoading, setOwingLoading] = useState(false)
 
   // Server-side client search (debounced). null = no active search, show the
   // bounded most-recent list; otherwise show the search results overlay.
@@ -155,29 +161,6 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
     })
     return oldestFirst.reverse()
   }, [clientDues])
-
-  const handleWriteOff = async () => {
-    const amount = parseFloat(dueAmount)
-    if (!selectedClientForDetail?.id || !Number.isFinite(amount) || amount <= 0) {
-      toast.error(t('clients.err_amount'))
-      return
-    }
-    setSavingPayment(true)
-    try {
-      await recordWriteOff({ clientId: selectedClientForDetail.id, amount, note: dueNote })
-      setDueAmount('')
-      setDueNote('')
-      setConfirmWriteOff(false)
-      setSelectedClientForDetail((prev: any) =>
-        prev ? { ...prev, balance_due: Math.max(0, (prev.balance_due || 0) - amount) } : prev,
-      )
-      toast.success(t('clients.write_off_saved'))
-    } catch (err: any) {
-      toast.error(err?.message === 'dues_not_available' ? t('clients.owed_unavailable') : err?.message)
-    } finally {
-      setSavingPayment(false)
-    }
-  }
 
   const handleRecordPayment = async () => {
     const amount = parseFloat(dueAmount)
@@ -309,13 +292,35 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
     }
   }
 
+  React.useEffect(() => {
+    if (!owedOnly || !clinicId) return
+    let cancelled = false
+    setOwingLoading(true)
+    import('../db/supabase').then(({ supabase }) => {
+      supabase
+        .from('clients')
+        .select('id, name, phone, is_vip, total_visits, total_spent, balance_due')
+        .eq('clinic_id', clinicId)
+        .gt('balance_due', 0)
+        .order('balance_due', { ascending: false })
+        .limit(500)
+        .then(({ data, error }) => {
+          if (cancelled) return
+          setOwingClients(error ? [] : (data || []))
+          setOwingLoading(false)
+        })
+    }).catch(() => { if (!cancelled) { setOwingClients([]); setOwingLoading(false) } })
+    return () => { cancelled = true }
+  }, [owedOnly, clinicId])
+
+  const owingTotal = owingClients.reduce((sum, c) => sum + Number(c.balance_due || 0), 0)
+
   // A client who owes nothing gets no payment box: nothing to pay against.
   const owesBalance = (selectedClientForDetail?.balance_due || 0) > 0
 
   const handleViewDetails = (client: any) => {
     setSelectedClientForDetail(client)
     setShowChargeForm(false)
-    setConfirmWriteOff(false)
     setIsDetailModalOpen(true)
   }
 
@@ -614,6 +619,20 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
             </select>
           </div>
 
+          {/* Who owes */}
+          <div className="flex items-end">
+            <button
+              onClick={() => setOwedOnly((v) => !v)}
+              className={`px-4 py-2 rounded-[var(--ds-radius-sm)] border text-sm transition ${
+                owedOnly
+                  ? 'bg-red-500/20 border-red-400/40 text-red-200'
+                  : 'bg-[var(--ds-surface-raised)] border-[var(--ds-border-strong)] text-gray-300 hover:bg-white/20'
+              }`}
+            >
+              {t('clients.owed_only')}
+            </button>
+          </div>
+
           {/* Clear Filters */}
           <div className="flex items-end">
             {(vipFilter !== 'all' || birthdayMonth || sortBy !== 'recent') && (
@@ -633,7 +652,52 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
         </div>
       </motion.div>
 
-      {/* Clients List */}
+      {/* Who owes: total across the filtered set, same money the analytics tile shows */}
+      {owedOnly && (
+        <div className="bg-red-500/10 border border-red-400/30 rounded-[var(--ds-radius-sm)] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs text-red-200/80">{t('clients.owed_total')}</p>
+            <p className="text-2xl font-bold text-red-200">{formatMoneyShared(owingTotal, i18n.language)}</p>
+          </div>
+          <p className="text-sm text-red-200/80">
+            {t('clients.owed_count', { count: owingClients.length })}
+          </p>
+        </div>
+      )}
+
+      {owedOnly ? (
+        <Skeleton loading={owingLoading} skeleton={<CardGridSkeleton cards={3}><ClientCardSkeleton /></CardGridSkeleton>}>
+          <div className="grid gap-3">
+            {owingClients.length === 0 && (
+              <p className="text-center text-gray-400 py-10">{t('clients.owed_none')}</p>
+            )}
+            {owingClients.map((client) => (
+              <Card key={client.id} onClick={() => handleViewDetails(client)} className="cursor-pointer">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-white font-semibold">{client.name}</p>
+                    <a
+                      href={`tel:${client.phone || ''}`}
+                      onClick={(e) => e.stopPropagation()}
+                      dir="ltr"
+                      className="text-sm text-gray-300 hover:text-pink-400"
+                    >
+                      {client.phone || '—'}
+                    </a>
+                    <div className="flex gap-2 mt-2 flex-wrap">
+                      {client.is_vip && <Badge label="VIP" variant="gold" />}
+                      <Badge label={t('clients.visits_badge', { count: client.total_visits || 0 })} variant="info" />
+                    </div>
+                  </div>
+                  <p className="text-lg font-bold text-red-300 whitespace-nowrap">
+                    {formatMoneyShared(client.balance_due || 0, i18n.language)}
+                  </p>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </Skeleton>
+      ) : (
       <Skeleton
         loading={clientsLoading || searchPending}
         skeleton={
@@ -698,6 +762,7 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
           ))}
         </div>
       </Skeleton>
+      )}
 
       {/* Pagination */}
       <div className="flex items-center justify-center gap-3 mt-4">
@@ -997,32 +1062,9 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
                       {t('common.cancel')}
                     </button>
                   )}
-                  {owesBalance && (!confirmWriteOff ? (
-                    <button
-                      onClick={() => setConfirmWriteOff(true)}
-                      disabled={savingPayment || !(parseFloat(dueAmount) > 0)}
-                      className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 disabled:opacity-40 disabled:cursor-not-allowed text-gray-200 text-sm font-semibold rounded-[var(--ds-radius-sm)] transition"
-                    >
-                      {t('clients.write_off')}
-                    </button>
-                  ) : (
-                    <span className="flex items-center gap-2 text-xs text-amber-200">
-                      {t('clients.write_off_confirm', { amount: formatMoneyShared(parseFloat(dueAmount) || 0, i18n.language) })}
-                      <button
-                        onClick={handleWriteOff}
-                        disabled={savingPayment}
-                        className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-bold rounded-[var(--ds-radius-sm)]"
-                      >
-                        {t('common.confirm')}
-                      </button>
-                      <button
-                        onClick={() => setConfirmWriteOff(false)}
-                        className="px-3 py-1.5 bg-white/10 text-white text-xs rounded-[var(--ds-radius-sm)]"
-                      >
-                        {t('common.cancel')}
-                      </button>
-                    </span>
-                  ))}
+                  {owesBalance && (
+                    <span className="text-xs text-gray-500">{t('clients.write_off_moved')}</span>
+                  )}
                   {!owesBalance && !showChargeForm && (
                     <span className="text-xs text-gray-500">{t('clients.no_balance_hint')}</span>
                   )}

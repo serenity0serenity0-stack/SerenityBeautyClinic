@@ -84,12 +84,17 @@ export interface DailyAdjustment {
   created_by?: string | null
 }
 
-export interface DailyDuesPayment {
+export interface DailyDuesEntry {
   id: string
   amount: number
   client_id?: string | null
-  created_at?: string | null
+  created_at: string
+  kind: 'payment' | 'write_off'
+  note?: string | null
 }
+
+/** @deprecated kept for older call sites; a dues row now carries its kind. */
+export type DailyDuesPayment = DailyDuesEntry
 
 export interface DailySummary {
   totalSales: number
@@ -140,8 +145,11 @@ async function fetchInvoiceLines(txIds: string[]): Promise<Record<string, DailyI
 export const useDailyRecords = () => {
   const { clinicId } = useAuth()
   const [sales, setSales] = useState<DailyTransaction[]>([])
-  // Money collected against an on-account invoice (client_dues payments).
-  const [duesPayments, setDuesPayments] = useState<DailyDuesPayment[]>([])
+  // Money collected against an on-account invoice (client_dues payments), and
+  // the debts the owner wrote off that day.
+  const [duesPayments, setDuesPayments] = useState<DailyDuesEntry[]>([])
+  const [duesWriteOffs, setDuesWriteOffs] = useState<DailyDuesEntry[]>([])
+  const dueRowsRef = useRef<DailyDuesEntry[]>([])
   const [invoices, setInvoices] = useState<DailyTransaction[]>([])
   const [payments, setPayments] = useState<DailyTransaction[]>([])
   const [visits, setVisits] = useState<DailyVisit[]>([])
@@ -221,20 +229,25 @@ export const useDailyRecords = () => {
         const adjData = (adjRes.data || []) as DailyAdjustment[]
         setAdjustments(adjData)
 
-        // ---- Dues payments (money received against a balance) --------
-        // Optional: without CLIENT_MONEY_OWED_MIGRATION.sql the table does
-        // not exist and "collected" simply equals paid invoices.
+        // ---- Dues activity: money received against a balance, and write-offs
+        // Optional: without CLIENT_MONEY_OWED_MIGRATION.sql the table does not
+        // exist and "collected" simply equals paid invoices.
         try {
           const dueRes = await supabase
             .from('client_dues')
-            .select('id, amount, client_id, created_at, kind')
+            .select('id, amount, client_id, created_at, kind, note')
             .eq('clinic_id', clinicId)
-            .eq('kind', 'payment')
+            .in('kind', ['payment', 'write_off'])
             .gte('created_at', `${day}T00:00:00`)
             .lte('created_at', `${day}T23:59:59`)
-          setDuesPayments(dueRes.error ? [] : ((dueRes.data || []) as DailyDuesPayment[]))
+            .order('created_at', { ascending: false })
+          const dueRows = dueRes.error ? [] : ((dueRes.data || []) as DailyDuesEntry[])
+          dueRowsRef.current = dueRows
+          setDuesPayments(dueRows.filter((d) => d.kind === 'payment'))
+          setDuesWriteOffs(dueRows.filter((d) => d.kind === 'write_off'))
         } catch {
           setDuesPayments([])
+          setDuesWriteOffs([])
         }
 
         // ---- Client names (batch resolution for visits/adjustments) --
@@ -242,6 +255,7 @@ export const useDailyRecords = () => {
         txData.forEach((t) => t.client_id && ids.add(t.client_id))
         visitData.forEach((v) => v.client_id && ids.add(v.client_id))
         adjData.forEach((a) => a.client_id && ids.add(a.client_id))
+        ;(dueRowsRef.current || []).forEach((d) => d.client_id && ids.add(d.client_id))
         const nameMap: Record<string, string> = {}
         txData.forEach((t) => {
           if (t.client_id && t.client_name) nameMap[t.client_id] = t.client_name
@@ -283,7 +297,39 @@ export const useDailyRecords = () => {
     [clinicId]
   )
 
-  return { sales, invoices, payments, visits, consumptions, adjustments, duesPayments, loading, error, fetchRecords, clientNames, deleteRecord }
+  /** Record a debt the owner decided to forgive. Not income: an adjustment. */
+  const createWriteOff = useCallback(
+    async ({ clientId, amount, note, day }: { clientId: string; amount: number; note?: string; day: string }) => {
+      if (!clinicId) throw new Error('clinic_required')
+      const { error } = await supabase.from('client_dues').insert({
+        clinic_id: clinicId,
+        client_id: clientId,
+        kind: 'write_off',
+        amount,
+        note: note?.trim() || null,
+        created_at: `${day}T${new Date().toLocaleTimeString('en-GB', { hour12: false, timeZone: 'Africa/Cairo' })}`,
+      })
+      if (error) throw error
+    },
+    [clinicId],
+  )
+
+  /** Edit a write-off in place. The balance trigger recomputes the client total. */
+  const updateWriteOff = useCallback(
+    async (id: string, updates: { amount?: number; note?: string | null }) => {
+      const { error } = await supabase.from('client_dues').update(updates).eq('id', id)
+      if (error) throw error
+    },
+    [],
+  )
+
+  /** Delete a write-off. The trigger puts the debt back on the client. */
+  const deleteWriteOff = useCallback(async (id: string) => {
+    const { error } = await supabase.from('client_dues').delete().eq('id', id)
+    if (error) throw error
+  }, [])
+
+  return { sales, invoices, payments, visits, consumptions, adjustments, duesPayments, duesWriteOffs, loading, error, fetchRecords, clientNames, deleteRecord, createWriteOff, updateWriteOff, deleteWriteOff }
 }
 
 /**
