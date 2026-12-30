@@ -17,6 +17,7 @@ export interface BookingDayGroupProps {
   onConfirm?: (id: string) => void
   onEdit?: (b: any) => void
   onCancel?: (id: string, reason?: string) => void
+  onRestore?: (id: string) => void
   onDelete?: (id: string) => void
 }
 
@@ -62,6 +63,7 @@ export const BookingDayGroup: React.FC<BookingDayGroupProps> = ({
   onConfirm,
   onEdit,
   onCancel,
+  onRestore,
   onDelete,
 }) => {
   const { t } = useTranslation()
@@ -125,6 +127,7 @@ export const BookingDayGroup: React.FC<BookingDayGroupProps> = ({
                       onConfirm={onConfirm}
                       onEdit={onEdit}
                       onCancel={onCancel}
+                      onRestore={onRestore}
                       onDelete={onDelete}
                     />
                   )}

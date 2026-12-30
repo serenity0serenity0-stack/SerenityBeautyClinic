@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getEgyptDateString } from '../../utils/egyptTime'
 import { formatClock, formatStamp } from '../../utils/formatCurrency'
 import { bookingDateOf } from '../../utils/bookingAvailability'
-import { Clock, User, FileText, CheckCircle2, XCircle, Edit2, Trash2, Phone } from 'lucide-react'
+import { Clock, User, FileText, CheckCircle2, XCircle, Edit2, Trash2, Phone, RotateCcw } from 'lucide-react'
 
 // Status transition config (style/logic, not business data). Unknown statuses → no action.
 const STATUS_TRANSITIONS: Record<string, string> = {
@@ -18,10 +18,12 @@ export interface BookingDetailsPanelProps {
   onConfirm?: (id: string) => void
   onEdit?: (booking: any) => void
   onCancel?: (id: string, reason?: string) => void
+  /** Put a cancelled booking back on the list. Availability is checked by the caller. */
+  onRestore?: (id: string) => void
   onDelete?: (id: string) => void
 }
 
-export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ booking, onConfirm, onEdit, onCancel, onDelete }) => {
+export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ booking, onConfirm, onEdit, onCancel, onRestore, onDelete }) => {
   const { t, i18n } = useTranslation()
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
@@ -73,6 +75,16 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
             <span className="text-white">{barberName}</span>
           </div>
         )}
+        {/* Restore is offered on a cancelled booking from today or later. A past slot cannot be
+            meaningfully restored, so the action is hidden there rather than shown and refused. */}
+        {booking.status === 'cancelled' && !isPast && onRestore && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onRestore(booking.id) }}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs"
+          >
+            <RotateCcw size={14} /> {t('bookings.restore', 'رجّع الحجز')}
+          </button>
+        )}
         {booking.client_phone && (
           <div className="flex items-center gap-2">
             <Phone size={14} className="text-gray-400" />
@@ -111,7 +123,9 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
         </div>
       )}
 
-      {cancelReasonSaved && (
+      {/* Kept in the database as history, but only shown while the booking is still cancelled:
+          a restored booking that still says "why it was cancelled" reads as a contradiction. */}
+      {booking.status === 'cancelled' && cancelReasonSaved && (
         <div className="pt-3 border-t border-white/10">
           <p className="text-gray-400 text-xs mb-1">{t('bookings.cancel_reason', 'سبب الإلغاء')}</p>
           <p className="text-red-200 text-sm">{cancelReasonSaved}</p>

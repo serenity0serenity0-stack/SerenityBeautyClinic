@@ -34,6 +34,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { TodayGlance } from '../components/bookings/TodayGlance'
+import { RestoreSlotPicker } from '../components/bookings/RestoreSlotPicker'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 
 interface NewBooking {
@@ -59,7 +60,7 @@ interface TimeSlot {
 
 export const Bookings: React.FC = () => {
   const { t, i18n } = useTranslation()
-  const { loading, bookings, addBooking, updateBooking, deleteBooking } = useBookings()
+  const { loading, bookings, addBooking, updateBooking, deleteBooking, isTimeSlotAvailable } = useBookings()
   const { searchClients } = useClients()
   const { barbers } = useBarbers()
   const { settings, updateSetting } = useSettings()
@@ -74,6 +75,7 @@ export const Bookings: React.FC = () => {
   const [serviceFilter, setServiceFilter] = React.useState('all')
   const [sortOrder, setSortOrder] = React.useState<'asc' | 'desc'>('asc')
   const [period, setPeriod] = React.useState<BookingPeriod>('all')
+  const [restoring, setRestoring] = React.useState<Booking | null>(null)
   const [selectedDate, setSelectedDate] = React.useState<string | null>(null)
   const [openBookingId, setOpenBookingId] = React.useState<string | null>(null)
   const [expandedDays, setExpandedDays] = React.useState<Set<string>>(new Set())
@@ -463,6 +465,32 @@ export const Bookings: React.FC = () => {
     }
   }
 
+  // Restoring a cancelled booking puts it back to confirmed. The database trigger does not
+  // re-check overlaps on a status-only update, so this check is the only guard: without it a
+  // restore could silently double-book the doctor's slot.
+  const handleRestore = async (id: string) => {
+    const booking = bookings.find((b) => b.id === id)
+    if (!booking) return
+    if (isTimeSlotAvailable(booking.booking_time, booking.barber_id, booking.duration)) {
+      await updateBooking(id, { status: 'confirmed' })
+      return
+    }
+    // The original slot is gone. Rather than refuse, let her pick a free one for the same
+    // doctor and day; the restore then moves the time, which is also what makes the
+    // database re-run its overlap guard on the write.
+    setRestoring(booking)
+  }
+
+  const handleRestoreAt = async (time: string) => {
+    if (!restoring || !restoring.id) return
+    const date = bookingDateOf(restoring.booking_time)
+    await updateBooking(restoring.id, {
+      status: 'confirmed',
+      booking_time: buildBookingTime(date, time),
+    })
+    setRestoring(null)
+  }
+
   const handleStatusChange = async (id: string, status: Booking['status'], cancelReason?: string) => {
     // The reason travels with the status in one write; an empty one is simply left off.
     await updateBooking(
@@ -653,6 +681,7 @@ export const Bookings: React.FC = () => {
             onConfirm={(id) => handleStatusChange(id, 'completed')}
             onEdit={handleEdit}
             onCancel={(id, reason) => handleStatusChange(id, 'cancelled', reason)}
+            onRestore={handleRestore}
             onDelete={handleDelete}
           />
         ))
@@ -1072,6 +1101,16 @@ export const Bookings: React.FC = () => {
       </AnimatePresence>
 
       {/* Delete Booking Confirmation */}
+      {restoring && (
+        <RestoreSlotPicker
+          booking={restoring}
+          bookings={bookings}
+          barbers={barbers || []}
+          onPick={handleRestoreAt}
+          onClose={() => setRestoring(null)}
+        />
+      )}
+
       <ConfirmDialog
         isOpen={!!bookingToDelete}
         onClose={() => setBookingToDelete(null)}
