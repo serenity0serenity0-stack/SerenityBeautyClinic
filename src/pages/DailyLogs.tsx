@@ -17,6 +17,7 @@ import { getEgyptDateString, getEgyptFormattedDate } from '../utils/egyptTime'
 import { useAuth } from '../hooks/useAuth'
 import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../utils/formatCurrency'
+import { formatClock } from '../utils/formatCurrency'
 import { useTransactions } from '../db/hooks/useTransactions'
 import {
   ShoppingCart,
@@ -185,7 +186,7 @@ export const DailyLogs: React.FC = () => {
   const { fSales, fVisits, fConsumptions, fAdjustments, fInvoices, fPayments, summary } = filtered
 
   const money = (n?: number | null) => formatMoney(n ?? 0, i18n.language)
-  const fmtTime = (t?: string | null) => (t ? t.slice(0, 5) : '—')
+  const fmtTime = (t?: string | null) => (t ? formatClock(t, i18n.language) : '—')
 
   // Build unified feed for "all" tab (filtered)
   const allItems = useMemo(() => {
@@ -260,7 +261,7 @@ export const DailyLogs: React.FC = () => {
           badge={t('dailylogs.badge_invoice')}
           badgeClass="bg-violet-500/20 text-violet-300 border-violet-400/30"
           title={tx.client_name || t('dailylogs.client')}
-          time={fmtTime(tx.time) || (tx.created_at ? new Date(tx.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '')}
+          time={fmtTime(tx.time) || (tx.created_at ? formatClock(tx.created_at, i18n.language) : '')}
           subtitle={invoiceLineSummary(tx.lines || [])}
           trailing={
             <div className="text-left">
@@ -765,11 +766,11 @@ function invoiceLineSummary(lines: DailyInvoiceLine[]): string {
     .join(' · ')
 }
 
-function timeFromIso(iso?: string | null): string {
+function timeFromIso(iso?: string | null, language?: string): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+  return formatClock(d, language)
 }
 
 function EmptyState({ text }: { text: string }) {

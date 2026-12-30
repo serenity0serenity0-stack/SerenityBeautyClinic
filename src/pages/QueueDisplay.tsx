@@ -10,10 +10,11 @@ import {
 
 } from 'lucide-react'
 import { useQueueStatus } from '../db/hooks/useQueueStatus'
+import { formatClock } from '../utils/formatCurrency'
 import logo from '../assets/serenity-logo.png'
 
 export const QueueDisplay: React.FC = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { queueInfo, currentTime } = useQueueStatus()
   const [displayMode, setDisplayMode] = useState<'large' | 'compact'>('large')
 
@@ -143,10 +144,7 @@ export const QueueDisplay: React.FC = () => {
                 animate={{ opacity: 1 }}
                 className="text-4xl font-black text-green-400 font-mono"
               >
-                {currentTime.toLocaleTimeString('en-US', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',                  hour12: true,                })}
+                {formatClock(currentTime, i18n.language, { seconds: true })}
               </motion.div>
             </motion.div>
 

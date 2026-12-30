@@ -19,6 +19,8 @@ import { useDoctorShifts } from '../db/hooks/useDoctorShifts'
 import { ConfirmDialog } from './ui/ConfirmDialog'
 import { Barber, DoctorShift } from '../db/supabase'
 import { getEgyptDateString, getEgyptTimeString } from '../utils/egyptTime'
+import { formatClock } from '../utils/formatCurrency'
+import { useTranslation } from 'react-i18next'
 
 const DAY_NAMES_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
 const MONTH_NAMES_AR = [
@@ -107,12 +109,7 @@ const buildTime = (hour: number, minute: number, isPm: boolean) => {
   return `${String(h24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
 }
 
-const timeLabel = (value: string) => {
-  const parsed = parseTime(value)
-  if (!parsed) return ''
-  const minutes = String(parsed.minute).padStart(2, '0')
-  return `${String(parsed.hour).padStart(2, '0')}:${minutes} ${parsed.isPm ? 'م' : 'ص'}`
-}
+const timeLabel = (value: string, language?: string): string => formatClock(value, language)
 
 interface Props {
   doctor: Barber
@@ -139,12 +136,13 @@ const ClockDialInput: React.FC<{ value: string; onChange: (v: string) => void }>
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<'hour' | 'minute'>('hour')
   const [dragging, setDragging] = useState(false)
+  const { i18n } = useTranslation()
   const [draft, setDraft] = useState(() => {
     const p = parseTime(value)
     return { hour: p?.hour ?? 12, minute: p?.minute ?? 0, isPm: p?.isPm ?? false }
   })
 
-  const draftLabel = timeLabel(buildTime(draft.hour, draft.minute, draft.isPm))
+  const draftLabel = timeLabel(buildTime(draft.hour, draft.minute, draft.isPm), i18n.language)
 
   // Opens with the saved value, falling back to the current Egypt time
   const openDialog = () => {
@@ -396,7 +394,7 @@ const ClockDialInput: React.FC<{ value: string; onChange: (v: string) => void }>
                         !draft.isPm ? 'bg-pink-500 text-white' : 'text-gray-300 hover:text-white'
                       }`}
                     >
-                      ص
+                      {i18n.language === 'ar' ? 'ص' : 'AM'}
                     </button>
                     <button
                       type="button"
@@ -405,7 +403,7 @@ const ClockDialInput: React.FC<{ value: string; onChange: (v: string) => void }>
                         draft.isPm ? 'bg-pink-500 text-white' : 'text-gray-300 hover:text-white'
                       }`}
                     >
-                      م
+                      {i18n.language === 'ar' ? 'م' : 'PM'}
                     </button>
                   </div>
                 </div>

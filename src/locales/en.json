@@ -359,7 +359,18 @@
     "due_write_off": "Written off",
     "err_amount": "Enter an amount first",
     "visits_badge": "{{count}} visits",
-    "status_regular": "Regular"
+    "status_regular": "Regular",
+    "owed_ledger": "Money owed ledger",
+    "owed_ledger_empty": "No on-account entries for this client yet.",
+    "ledger_when": "Date and time",
+    "ledger_kind": "Entry",
+    "ledger_note": "Note",
+    "ledger_amount": "Amount",
+    "ledger_balance": "Balance after",
+    "write_off": "Write off",
+    "write_off_confirm": "Write off {{amount}} from this client?",
+    "write_off_saved": "Write-off recorded",
+    "no_balance_hint": "Nothing owed on this client. Use Add charge to start a balance."
   },
   "services": {
     "title": "Services & prices",

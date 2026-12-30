@@ -2,6 +2,7 @@ import React, { memo } from 'react'
 import { ChevronDown, ChevronRight, Stethoscope, Sparkles, Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from './StatusBadge'
+import { formatClock } from '../../utils/formatCurrency'
 
 export interface BookingRowProps {
   booking: any
@@ -11,8 +12,8 @@ export interface BookingRowProps {
 }
 
 const BookingRowInner: React.FC<BookingRowProps> = ({ booking, isOpen, onToggle }) => {
-  const { t } = useTranslation()
-  const time = booking.booking_time ? booking.booking_time.split('T')[1]?.substring(0, 5) : ''
+  const { t, i18n } = useTranslation()
+  const time = formatClock(booking.booking_time, i18n.language)
   const phone = booking.client_phone || ''
   const doctor = booking.barber_name || ''
   const service = booking.service_type || booking.service_name || ''
@@ -40,7 +41,7 @@ const BookingRowInner: React.FC<BookingRowProps> = ({ booking, isOpen, onToggle 
         <span className="text-gray-400 shrink-0">
           {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </span>
-        <span className="text-white font-mono text-sm shrink-0 w-12">{time}</span>
+        <span className="text-white font-mono text-sm shrink-0 w-16">{time}</span>
         <span className="text-white font-medium truncate flex-1 min-w-0">{booking.client_name || '—'}</span>
         {phone && (
           <a

@@ -347,7 +347,18 @@
     "due_write_off": "تم إسقاطه",
     "err_amount": "اكتب المبلغ الأول",
     "visits_badge": "{{count}} زيارة",
-    "status_regular": "عادي"
+    "status_regular": "عادي",
+    "owed_ledger": "كشف حساب الآجل",
+    "owed_ledger_empty": "مفيش حركات آجل على العميل ده لحد الآن.",
+    "ledger_when": "التاريخ والوقت",
+    "ledger_kind": "الحركة",
+    "ledger_note": "ملاحظة",
+    "ledger_amount": "المبلغ",
+    "ledger_balance": "الرصيد بعدها",
+    "write_off": "إعفاء من المبلغ",
+    "write_off_confirm": "تأكيد إعفاء {{amount}} من رصيد العميل؟",
+    "write_off_saved": "تم تسجيل الإعفاء",
+    "no_balance_hint": "مفيش مستحقات على العميل — تقدر تضيف مستحق جديد من زرار «إضافة مستحق»."
   },
   "services": {
     "title": "الخدمات والأسعار",

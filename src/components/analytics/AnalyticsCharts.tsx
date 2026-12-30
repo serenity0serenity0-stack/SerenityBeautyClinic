@@ -21,6 +21,7 @@ import type { AnalyticsModel, HourCell, Slice } from '../../utils/analyticsData'
 import {
   formatCount,
   formatDayShort,
+  formatHour,
   formatMoney,
   formatPercent,
   formatWeekdayShort,
@@ -56,7 +57,7 @@ export const RevenueExpenseChart: React.FC<ChartProps> = ({ model, language, fro
       if (cell.dow === dow && buckets[cell.hour]) buckets[cell.hour].revenue += cell.revenue
     }
     return buckets.map((b) => ({
-      label: `${String(b.hour).padStart(2, '0')}:00`,
+      label: formatHour(b.hour, language),
       revenue: Math.round(b.revenue * 100) / 100,
       expenses: 0,
     }))
@@ -249,7 +250,7 @@ export const BusyHeatmap: React.FC<ChartProps> = ({ model, language }) => {
   }, [model.hours])
 
   const describe = (cell: HourCell) =>
-    `${formatWeekdayShort(cell.dow, language)} ${String(cell.hour).padStart(2, '0')}:00`
+    `${formatWeekdayShort(cell.dow, language)} ${formatHour(cell.hour, language)}`
 
   return (
     <ChartCard
@@ -277,7 +278,7 @@ export const BusyHeatmap: React.FC<ChartProps> = ({ model, language }) => {
             <span />
             {hours.map((hour) => (
               <span key={`h-${hour}`} className="text-center text-[10px] text-gray-500">
-                {hour % 3 === 0 ? String(hour).padStart(2, '0') : ''}
+                {hour % 3 === 0 ? formatHour(hour, language) : ''}
               </span>
             ))}
             {HEATMAP_DAYS.map((dow) => (

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Clock, Users, AlertCircle, Zap } from 'lucide-react'
+import { formatClock } from '../../utils/formatCurrency'
 import { motion } from 'framer-motion'
 import { useBookings } from '../../db/hooks/useBookings'
 import { getEgyptDateString } from '../../utils/egyptTime'
@@ -22,7 +23,6 @@ interface QueueStatusProps {
 
 export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings }) => {
   const { t, i18n } = useTranslation()
-  const clockLocale = i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB'
   const { bookings: hookBookings } = useBookings()
   const bookings = propBookings || hookBookings
   const [currentTime, setCurrentTime] = useState(() => new Date())
@@ -58,17 +58,8 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
       return {
         peopleAhead: 0,
         waitingMinutes: 0,
-        currentTime: currentTime.toLocaleTimeString(clockLocale, {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: true,
-        }),
-        estimatedTime: currentTime.toLocaleTimeString(clockLocale, {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: true,
-        }),
+        currentTime: formatClock(currentTime, i18n.language, { seconds: true }),
+        estimatedTime: formatClock(currentTime, i18n.language),
         isWaiting: false,
       }
     }
@@ -106,17 +97,8 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
     return {
       peopleAhead,
       waitingMinutes: Math.max(0, totalWaitMinutes),
-      currentTime: currentTime.toLocaleTimeString(clockLocale, {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: true,
-      }),
-      estimatedTime: finalEstimatedTime.toLocaleTimeString(clockLocale, {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      }),
+      currentTime: formatClock(currentTime, i18n.language, { seconds: true }),
+      estimatedTime: formatClock(finalEstimatedTime, i18n.language),
       isWaiting: peopleAhead > 0 || inService,
     }
   }, [todayBookings, currentTime])
@@ -221,12 +203,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
             animate={{ opacity: 1 }}
             className="text-lg font-mono font-bold text-white"
           >
-            {currentTime.toLocaleTimeString(clockLocale, {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-              hour12: true,
-            })}
+            {formatClock(currentTime, i18n.language, { seconds: true })}
           </motion.div>
         </div>
 
@@ -293,11 +270,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({ bookings: propBookings
             {t('bookings.now') || 'الآن'}
           </div>
           <div className="text-lg font-bold text-green-400 font-mono">
-            {currentTime.toLocaleTimeString(clockLocale, {
-              hour: '2-digit',
-              minute: '2-digit',
-              hour12: true,
-            })}
+            {formatClock(currentTime, i18n.language)}
           </div>
         </motion.div>
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatMoney as formatMoneyShared } from '../utils/formatCurrency'
+import { formatMoney as formatMoneyShared, formatClock } from '../utils/formatCurrency'
 import { useQueryClient } from '@tanstack/react-query'
 import { Card } from '../components/ui/ds/Card'
 import { Modal } from '../components/ui/Modal'
@@ -228,15 +228,7 @@ export const Staff: React.FC = () => {
     }
   }
 
-  const formatArabicTime = (time: string | undefined): string => {
-    const parts = (time || '').split(':')
-    if (parts.length < 2) return time || ''
-    let hours = parseInt(parts[0], 10)
-    if (isNaN(hours)) return time || ''
-    const suffix = hours >= 12 ? t('staff.pm') : t('staff.am')
-    hours = hours % 12 || 12
-    return `${String(hours).padStart(2, '0')}:${parts[1]} ${suffix}`
-  }
+  const formatArabicTime = (time: string | undefined): string => formatClock(time, i18n.language)
 
   const openAddModal = () => {
     setEditingBarberId(null)
@@ -405,7 +397,7 @@ export const Staff: React.FC = () => {
                         )}
                         {barber.working_hours_start && barber.working_hours_end && (
                           <p className="text-gray-500 text-xs mt-1">
-                            🕐 {barber.working_hours_start.slice(0, 5)} - {barber.working_hours_end.slice(0, 5)}
+                            🕐 {formatClock(barber.working_hours_start, i18n.language)} - {formatClock(barber.working_hours_end, i18n.language)}
                           </p>
                         )}
                         {Array.isArray(barber.days_off) && barber.days_off.length > 0 && (
@@ -667,7 +659,7 @@ export const Staff: React.FC = () => {
                 <span className="text-gray-400 text-sm">{t('staff.hours')}</span>
                 <span className="text-white font-semibold">
                   {selectedBarberForDetail.working_hours_start && selectedBarberForDetail.working_hours_end
-                    ? `${selectedBarberForDetail.working_hours_start.slice(0, 5)} - ${selectedBarberForDetail.working_hours_end.slice(0, 5)}`
+                    ? `${formatClock(selectedBarberForDetail.working_hours_start, i18n.language)} - ${formatClock(selectedBarberForDetail.working_hours_end, i18n.language)}`
                     : '—'}
                 </span>
               </div>

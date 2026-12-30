@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getEgyptDateString } from '../../utils/egyptTime'
+import { formatClock, formatStamp } from '../../utils/formatCurrency'
 import { bookingDateOf } from '../../utils/bookingAvailability'
 import { Clock, User, FileText, CheckCircle2, XCircle, Edit2, Trash2, Phone } from 'lucide-react'
 
@@ -42,6 +43,10 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
     return `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`
   })()
 
+  // 12-hour on screen; the raw "HH:MM" above is only used for the end-time maths.
+  const timeLabel = formatClock(timeStr, i18n.language)
+  const endLabel = formatClock(endTime, i18n.language)
+
   const serviceType = booking.service_type || booking.service_name
   const barberName = booking.barber_name
   const notes = booking.notes
@@ -56,7 +61,7 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
           <div className="flex items-center gap-2">
             <Clock size={14} className="text-gray-400" />
             <span className="text-gray-400">{t('bookings.booking_time', 'Time')}:</span>
-            <span className="text-white">{timeStr}{endTime ? ` → ${endTime}` : ''} ({duration} {t('bookings.minute', 'min')})</span>
+            <span className="text-white">{timeLabel}{endLabel ? ` → ${endLabel}` : ''} ({duration} {t('bookings.minute', 'min')})</span>
           </div>
         )}
         {barberName && (
@@ -78,7 +83,7 @@ export const BookingDetailsPanel: React.FC<BookingDetailsPanelProps> = ({ bookin
           <div className="flex items-center gap-2">
             <FileText size={14} className="text-gray-400" />
             <span className="text-gray-400">{t('bookings.created', 'Created')}:</span>
-            <span className="text-white text-xs">{new Date(createdAt).toLocaleString(i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB')}</span>
+            <span className="text-white text-xs">{formatStamp(createdAt, i18n.language)}</span>
           </div>
         )}
         {source && (

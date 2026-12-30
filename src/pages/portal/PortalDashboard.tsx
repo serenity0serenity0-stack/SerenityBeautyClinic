@@ -6,6 +6,7 @@ import { usePortalDashboardStats } from '@/hooks/usePortalDashboardStats'
 import { LogOut, Calendar, TrendingUp, Clock } from 'lucide-react'
 import { PortalBottomNav } from './PortalBottomNav'
 import toast from 'react-hot-toast'
+import { formatClock } from '../../utils/formatCurrency'
 
 type Language = 'ar' | 'en'
 
@@ -269,8 +270,8 @@ export function PortalDashboard() {
               </div>
               <div>
                 <div className="text-green-400/70 text-sm mb-1">{t.time}</div>
-                <div className="text-xl font-bold text-white" dir="ltr">
-                  {stats.nextBooking.booking_time}
+                <div className="text-xl font-bold text-white">
+                  {formatClock(stats.nextBooking.booking_time, lang)}
                 </div>
               </div>
               <div>

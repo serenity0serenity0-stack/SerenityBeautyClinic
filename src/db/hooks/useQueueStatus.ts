@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBookings } from './useBookings'
 import { getEgyptDateString, getEgyptTimeString } from '../../utils/egyptTime'
+import { formatClock } from '../../utils/formatCurrency'
 import {
   bookingDateOf,
   bookingMinutesOf,
@@ -28,8 +29,6 @@ export interface QueueInfo {
  */
 export const useQueueStatus = (externalBookings?: Booking[]) => {
   const { i18n } = useTranslation()
-  // One rule for clock digits: the app language decides the words, Latin digits always.
-  const clockLocale = i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB'
   const { bookings: hookBookings } = useBookings()
   const bookings = externalBookings || hookBookings
 
@@ -66,15 +65,8 @@ export const useQueueStatus = (externalBookings?: Booking[]) => {
       return {
         peopleAhead: 0,
         waitingMinutes: 0,
-        currentTime: currentTime.toLocaleTimeString(clockLocale, {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        }),
-        estimatedTime: currentTime.toLocaleTimeString(clockLocale, {
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
+        currentTime: formatClock(currentTime, i18n.language, { seconds: true }),
+        estimatedTime: formatClock(currentTime, i18n.language),
         isWaiting: false,
         percentageWaited: 0,
       }
@@ -136,15 +128,8 @@ export const useQueueStatus = (externalBookings?: Booking[]) => {
     return {
       peopleAhead,
       waitingMinutes: Math.max(0, totalWaitMinutes),
-      currentTime: currentTime.toLocaleTimeString(clockLocale, {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }),
-      estimatedTime: finalEstimatedTime.toLocaleTimeString(clockLocale, {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
+      currentTime: formatClock(currentTime, i18n.language, { seconds: true }),
+      estimatedTime: formatClock(finalEstimatedTime, i18n.language),
       nextBooking: futureBookings[0],
       isWaiting: peopleAhead > 0 || currentBooking !== null,
       percentageWaited,

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatMoney as formatMoneyShared } from '@/utils/formatCurrency'
+import { formatMoney as formatMoneyShared, formatClock } from '@/utils/formatCurrency'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '@/db/supabase'
 
@@ -55,14 +55,7 @@ const formatArabicDate = (date: string, language: string): string => {
   }
 }
 
-const formatArabicTime = (time: string, t: (k: string) => string): string => {
-  const parts = time.split(':')
-  if (parts.length < 2) return time
-  let hours = parseInt(parts[0], 10)
-  const suffix = hours >= 12 ? t('receipt.pm') : t('receipt.am')
-  hours = hours % 12 || 12
-  return `${String(hours).padStart(2, '0')}:${parts[1]} ${suffix}`
-}
+
 
 export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
   (
@@ -192,7 +185,7 @@ export const ReceiptTemplate = React.forwardRef<HTMLDivElement, ReceiptProps>(
           <div style={{ fontSize: '16px', fontWeight: '800', lineHeight: '1.3' }}>{shopName}</div>
           <div style={{ fontSize: '13px', fontWeight: '700', marginTop: '4px' }}>{t('receipt.tax_receipt')}</div>
           <div style={{ fontSize: '10px', marginTop: '2px' }}>
-            {formatArabicDate(date, i18n.language)} • {formatArabicTime(time, t)}
+            {formatArabicDate(date, i18n.language)} • {formatClock(time, i18n.language)}
           </div>
           {taxNumber && <div style={{ fontSize: '10px' }}>{t('receipt.tax_number')} {taxNumber}</div>}
           {invoiceNo && (

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatMoney } from '../utils/formatCurrency'
+import { formatMoney, formatClock } from '../utils/formatCurrency'
 import { useQueryClient } from '@tanstack/react-query'
 import { Card } from '../components/ui/ds/Card'
 import { StatCard } from '../components/ui/ds/StatCard'
@@ -50,7 +50,7 @@ export const Dashboard: React.FC = () => {
       setIsRefreshing(true)
       queryClient.invalidateQueries({ queryKey: ['transactions', clinicId] })
       queryClient.invalidateQueries({ queryKey: ['expenses', clinicId] })
-      setLastUpdated(new Date().toLocaleTimeString('en-US', { hour12: true }))
+      setLastUpdated(formatClock(new Date(), i18n.language, { seconds: true }))
       console.log('Dashboard: Queries invalidated')
       setIsRefreshing(false)
     }
@@ -118,7 +118,7 @@ export const Dashboard: React.FC = () => {
       console.log('Dashboard: Manual refresh started')
       await fetchTransactions()
       await fetchExpenses()
-      setLastUpdated(new Date().toLocaleTimeString('en-US', { hour12: true }))
+      setLastUpdated(formatClock(new Date(), i18n.language, { seconds: true }))
       console.log('Dashboard: Manual refresh completed')
     } catch (err: any) {
       console.error('Dashboard: Manual refresh error:', err)

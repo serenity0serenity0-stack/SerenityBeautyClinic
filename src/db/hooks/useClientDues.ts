@@ -2,6 +2,16 @@ import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '../supabase'
+import { getEgyptDateString, getEgyptTimeString } from '../../utils/egyptTime'
+
+/**
+ * The column is a naive timestamp and the database runs in UTC, so NOW() would
+ * store a UTC wall clock. Every other money table in this schema records Cairo
+ * wall clock (transactions.date / transactions.time), so this one is stamped in
+ * Cairo too, from the browser, and the ledger shows exactly the time it was
+ * recorded.
+ */
+const cairoStamp = (): string => `${getEgyptDateString()}T${getEgyptTimeString()}:00`
 
 /** One line of the money-owed ledger. Requires CLIENT_MONEY_OWED_MIGRATION.sql. */
 export interface ClientDue {
@@ -43,7 +53,7 @@ export const useClientDues = () => {
         .select('*')
         .eq('client_id', clientId)
         .order('created_at', { ascending: false })
-        .limit(50)
+        .limit(200)
 
       if (error) {
         if (isMissingDuesTable(error)) {
@@ -77,6 +87,7 @@ export const useClientDues = () => {
         amount,
         note: note?.trim() || null,
         created_by: user?.id || null,
+        created_at: cairoStamp(),
       })
 
       if (error) {
@@ -104,6 +115,7 @@ export const useClientDues = () => {
         transaction_id: transactionId || null,
         note: note?.trim() || null,
         created_by: user?.id || null,
+        created_at: cairoStamp(),
       })
 
       if (error) {
@@ -118,5 +130,32 @@ export const useClientDues = () => {
     [clinicId, user?.id, fetchDues, queryClient],
   )
 
-  return { ledger, loading, supported, fetchDues, recordPayment, recordCharge }
+  const recordWriteOff = useCallback(
+    async ({ clientId, amount, note }: { clientId: string; amount: number; note?: string }) => {
+      if (!clinicId) throw new Error('Clinic ID is required')
+      if (!Number.isFinite(amount) || amount <= 0) throw new Error('invalid_amount')
+
+      const { error } = await supabase.from('client_dues').insert({
+        clinic_id: clinicId,
+        client_id: clientId,
+        kind: 'write_off',
+        amount,
+        note: note?.trim() || null,
+        created_by: user?.id || null,
+        created_at: cairoStamp(),
+      })
+
+      if (error) {
+        if (isMissingDuesTable(error)) throw new Error('dues_not_available')
+        throw error
+      }
+
+      await fetchDues(clientId)
+      queryClient.invalidateQueries({ queryKey: ['clients', clinicId] })
+      queryClient.invalidateQueries({ queryKey: ['clients-count', clinicId] })
+    },
+    [clinicId, user?.id, fetchDues, queryClient],
+  )
+
+  return { ledger, loading, supported, fetchDues, recordPayment, recordCharge, recordWriteOff }
 }

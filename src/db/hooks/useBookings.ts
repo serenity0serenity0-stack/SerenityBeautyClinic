@@ -1,8 +1,10 @@
 import { useEffect, useCallback, useMemo } from 'react'
+import i18n from 'i18next'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase, Booking } from '../supabase'
 import { getEgyptDateString, getEgyptTimeString } from '../../utils/egyptTime'
+import { formatClock } from '../../utils/formatCurrency'
 import {
   isSlotAvailable,
   bookingDateOf,
@@ -172,9 +174,10 @@ export const useBookings = (opts?: { dateFrom?: string; dateTo?: string }) => {
         positionInQueue: queue_number,
         peopleAhead: remainingQueue,
         estimatedWaitMinutes: estimatedWaitTime,
-        estimatedStartTime: new Date(
-          new Date(booking_time).getTime() + estimatedWaitTime * 60000
-        ).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+        estimatedStartTime: formatClock(
+          new Date(new Date(booking_time).getTime() + estimatedWaitTime * 60000),
+          i18n.language,
+        ),
       }
     },
     [bookings]

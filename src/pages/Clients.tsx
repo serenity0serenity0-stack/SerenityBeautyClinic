@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatMoney as formatMoneyShared } from '../utils/formatCurrency'
+import { formatMoney as formatMoneyShared, formatClock, formatStamp } from '../utils/formatCurrency'
 import { Card } from '../components/ui/ds/Card'
 import { Modal } from '../components/ui/Modal'
 import { Badge } from '../components/ui/Badge'
@@ -25,7 +25,7 @@ type SortBy = 'name' | 'visits' | 'spent' | 'owed' | 'recent'
 export const Clients: React.FC = () => {
   const { t, i18n } = useTranslation()
   const { clients, loading: clientsLoading, duesSupported, totalCount, page, totalPages, setPage, addClient, updateClient, deleteClient, searchClients } = useClients()
-  const { ledger: clientDues, supported: duesTableSupported, fetchDues, recordPayment, recordCharge } = useClientDues()
+  const { ledger: clientDues, supported: duesTableSupported, fetchDues, recordPayment, recordCharge, recordWriteOff } = useClientDues()
   const { getTransactionsByclient_id } = useTransactions()
   const { barbers, fetchBarbers } = useBarbers()
   const { notes, fetchNotes, addNote, updateNote, deleteNote } = useCustomerNotes()
@@ -45,6 +45,8 @@ export const Clients: React.FC = () => {
   const [dueAmount, setDueAmount] = useState('')
   const [dueNote, setDueNote] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
+  const [confirmWriteOff, setConfirmWriteOff] = useState(false)
+  const [showChargeForm, setShowChargeForm] = useState(false)
   const [formData, setFormData] = useState({ name: '', phone: '', email: '', birthday: '', is_vip: false })
   const [editFormData, setEditFormData] = useState({ name: '', phone: '', email: '', birthday: '', is_vip: false })
 
@@ -139,6 +141,43 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
 
     return () => { cancelled = true }
   }, [isDetailModalOpen, selectedClientForDetail?.id])
+
+  // Newest first, each row showing the balance right after it. The ledger is the
+  // whole story of the debt, so walking it from the newest entry reproduces the
+  // running balance the trigger keeps on clients.balance_due.
+  const ledgerRows = React.useMemo(() => {
+    let running = 0
+    // clientDues arrives newest first; walk it oldest first so each row carries the
+    // balance as it stood right after that entry, then flip back for display.
+    const oldestFirst = [...clientDues].reverse().map((entry) => {
+      running += entry.kind === 'charge' ? entry.amount : -entry.amount
+      return { ...entry, balanceAfter: running }
+    })
+    return oldestFirst.reverse()
+  }, [clientDues])
+
+  const handleWriteOff = async () => {
+    const amount = parseFloat(dueAmount)
+    if (!selectedClientForDetail?.id || !Number.isFinite(amount) || amount <= 0) {
+      toast.error(t('clients.err_amount'))
+      return
+    }
+    setSavingPayment(true)
+    try {
+      await recordWriteOff({ clientId: selectedClientForDetail.id, amount, note: dueNote })
+      setDueAmount('')
+      setDueNote('')
+      setConfirmWriteOff(false)
+      setSelectedClientForDetail((prev: any) =>
+        prev ? { ...prev, balance_due: Math.max(0, (prev.balance_due || 0) - amount) } : prev,
+      )
+      toast.success(t('clients.write_off_saved'))
+    } catch (err: any) {
+      toast.error(err?.message === 'dues_not_available' ? t('clients.owed_unavailable') : err?.message)
+    } finally {
+      setSavingPayment(false)
+    }
+  }
 
   const handleRecordPayment = async () => {
     const amount = parseFloat(dueAmount)
@@ -270,8 +309,13 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
     }
   }
 
+  // A client who owes nothing gets no payment box: nothing to pay against.
+  const owesBalance = (selectedClientForDetail?.balance_due || 0) > 0
+
   const handleViewDetails = (client: any) => {
     setSelectedClientForDetail(client)
+    setShowChargeForm(false)
+    setConfirmWriteOff(false)
     setIsDetailModalOpen(true)
   }
 
@@ -305,28 +349,13 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
     }
   }
 
-  const formatArabicTime = (time: string): string => {
-    const parts = (time || '').split(':')
-    if (parts.length < 2) return time || ''
-    let hours = parseInt(parts[0], 10)
-    if (isNaN(hours)) return time
-    const suffix = hours >= 12 ? t('clients.pm') : t('clients.am')
-    hours = hours % 12 || 12
-    return `${String(hours).padStart(2, '0')}:${parts[1]} ${suffix}`
-  }
+  const formatArabicTime = (time: string): string => formatClock(time, i18n.language)
 
   const formatNoteDateTime = (dateStr: string): string => {
     try {
       let normalized = dateStr.trim().replace(' ', 'T')
       if (normalized && !/[zZ]|([+-]\d{2}:?\d{2})$/.test(normalized)) normalized += 'Z'
-      return new Intl.DateTimeFormat('ar-EG', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'Africa/Cairo',
-      }).format(new Date(normalized))
+      return formatStamp(normalized, i18n.language)
     } catch {
       return dateStr
     }
@@ -908,64 +937,182 @@ const [txs, balance, consumptions, adjustments] = await Promise.all([
             {/* Money owed: record a payment against the ledger */}
             <div className="bg-[var(--ds-surface-raised)] border border-[var(--ds-border)] rounded-[var(--ds-radius-md)] p-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
-                <h3 className="ds-section-title">{t('clients.record_payment')}</h3>
+                <h3 className="ds-section-title">{owesBalance ? t('clients.record_payment') : t('clients.owed')}</h3>
                 {!duesSupported && (
                   <span className="text-[11px] font-semibold text-amber-300/90">{t('clients.owed_unavailable')}</span>
                 )}
               </div>
 
               {duesSupported ? (
-                <div className="mt-3 flex flex-col sm:flex-row gap-2">
-                  <input
-                    value={dueAmount}
-                    onChange={(e) => setDueAmount(e.target.value)}
-                    inputMode="decimal"
-                    placeholder={t('clients.payment_amount')}
-                    className="w-full sm:w-32 px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm placeholder:text-gray-500"
-                  />
-                  <input
-                    value={dueNote}
-                    onChange={(e) => setDueNote(e.target.value)}
-                    placeholder={t('clients.payment_note')}
-                    className="flex-1 px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm placeholder:text-gray-500"
-                  />
-                  <button
-                    onClick={handleRecordPayment}
-                    disabled={savingPayment || !(parseFloat(dueAmount) > 0)}
-                    className="px-4 py-2 bg-green-600/80 hover:bg-green-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-[var(--ds-radius-sm)] transition"
-                  >
-                    {t('clients.record_payment')}
-                  </button>
-                  <button
-                    onClick={handleAddCharge}
-                    disabled={savingPayment || !(parseFloat(dueAmount) > 0)}
-                    className="px-4 py-2 bg-red-600/70 hover:bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-[var(--ds-radius-sm)] transition"
-                  >
-                    {t('clients.add_charge')}
-                  </button>
+                <div className="mt-3 flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:items-center">
+                  {/* Nothing owed: no payment box. Adding a charge is still one tap away,
+                      because that is how a balance gets created in the first place. */}
+                  {(owesBalance || showChargeForm) && (
+                    <>
+                      <input
+                        value={dueAmount}
+                        onChange={(e) => setDueAmount(e.target.value)}
+                        inputMode="decimal"
+                        placeholder={t('clients.payment_amount')}
+                        className="w-full sm:w-32 px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm placeholder:text-gray-500"
+                      />
+                      <input
+                        value={dueNote}
+                        onChange={(e) => setDueNote(e.target.value)}
+                        placeholder={t('clients.payment_note')}
+                        className="flex-1 px-3 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white text-sm placeholder:text-gray-500"
+                      />
+                    </>
+                  )}
+                  {owesBalance && (
+                    <button
+                      onClick={handleRecordPayment}
+                      disabled={savingPayment || !(parseFloat(dueAmount) > 0)}
+                      className="px-4 py-2 bg-green-600/80 hover:bg-green-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-[var(--ds-radius-sm)] transition"
+                    >
+                      {t('clients.record_payment')}
+                    </button>
+                  )}
+                  {owesBalance || showChargeForm ? (
+                    <button
+                      onClick={handleAddCharge}
+                      disabled={savingPayment || !(parseFloat(dueAmount) > 0)}
+                      className="px-4 py-2 bg-red-600/70 hover:bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-[var(--ds-radius-sm)] transition"
+                    >
+                      {t('clients.add_charge')}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => setShowChargeForm(true)}
+                      className="px-4 py-2 bg-red-600/70 hover:bg-red-600 text-white text-sm font-semibold rounded-[var(--ds-radius-sm)] transition"
+                    >
+                      {t('clients.add_charge')}
+                    </button>
+                  )}
+                  {!owesBalance && showChargeForm && (
+                    <button
+                      onClick={() => { setShowChargeForm(false); setDueAmount(''); setDueNote('') }}
+                      className="px-4 py-2 bg-white/10 text-white text-sm rounded-[var(--ds-radius-sm)]"
+                    >
+                      {t('common.cancel')}
+                    </button>
+                  )}
+                  {owesBalance && (!confirmWriteOff ? (
+                    <button
+                      onClick={() => setConfirmWriteOff(true)}
+                      disabled={savingPayment || !(parseFloat(dueAmount) > 0)}
+                      className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 disabled:opacity-40 disabled:cursor-not-allowed text-gray-200 text-sm font-semibold rounded-[var(--ds-radius-sm)] transition"
+                    >
+                      {t('clients.write_off')}
+                    </button>
+                  ) : (
+                    <span className="flex items-center gap-2 text-xs text-amber-200">
+                      {t('clients.write_off_confirm', { amount: formatMoneyShared(parseFloat(dueAmount) || 0, i18n.language) })}
+                      <button
+                        onClick={handleWriteOff}
+                        disabled={savingPayment}
+                        className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-bold rounded-[var(--ds-radius-sm)]"
+                      >
+                        {t('common.confirm')}
+                      </button>
+                      <button
+                        onClick={() => setConfirmWriteOff(false)}
+                        className="px-3 py-1.5 bg-white/10 text-white text-xs rounded-[var(--ds-radius-sm)]"
+                      >
+                        {t('common.cancel')}
+                      </button>
+                    </span>
+                  ))}
+                  {!owesBalance && !showChargeForm && (
+                    <span className="text-xs text-gray-500">{t('clients.no_balance_hint')}</span>
+                  )}
                 </div>
               ) : (
                 <p className="mt-2 text-xs text-gray-400">{t('clients.owed_hint')}</p>
               )}
 
-              {duesTableSupported && clientDues.length > 0 && (
-                <ul className="mt-3 space-y-1.5">
-                  {clientDues.slice(0, 5).map((d) => (
-                    <li key={d.id} className="flex items-center justify-between gap-2 text-xs bg-black/20 rounded-[var(--ds-radius-sm)] px-3 py-1.5">
-                      <span className="text-gray-300 truncate">
-                        {d.kind === 'payment'
-                          ? t('clients.due_payment')
-                          : d.kind === 'write_off'
-                            ? t('clients.due_write_off')
-                            : t('clients.due_charge')}
-                        {d.note ? ` — ${d.note}` : ''}
-                      </span>
-                      <span className={`font-semibold ${d.kind === 'charge' ? 'text-red-300' : 'text-green-300'}`}>
-                        {formatMoneyShared(d.amount, i18n.language)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+              {duesTableSupported && (
+                <div className="mt-4">
+                  <h4 className="ds-section-title mb-2">{t('clients.owed_ledger')}</h4>
+                  {ledgerRows.length === 0 ? (
+                    <p className="text-xs text-gray-500">{t('clients.owed_ledger_empty')}</p>
+                  ) : (
+                    <div className="hidden sm:block overflow-x-auto rounded-[var(--ds-radius-sm)] border border-[var(--ds-border)]">
+                      <table className="w-full text-xs">
+                        <thead className="bg-black/30 text-gray-400">
+                          <tr>
+                            <th className="px-3 py-2 text-start font-medium whitespace-nowrap">{t('clients.ledger_when')}</th>
+                            <th className="px-3 py-2 text-start font-medium">{t('clients.ledger_kind')}</th>
+                            <th className="px-3 py-2 text-start font-medium">{t('clients.ledger_note')}</th>
+                            <th className="px-3 py-2 text-start font-medium whitespace-nowrap">{t('clients.ledger_amount')}</th>
+                            <th className="px-3 py-2 text-start font-medium whitespace-nowrap">{t('clients.ledger_balance')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {ledgerRows.map((entry) => (
+                            <tr key={entry.id} className="border-t border-[var(--ds-border)]">
+                              <td className="px-3 py-2 text-gray-300 whitespace-nowrap">{formatStamp(entry.created_at, i18n.language)}</td>
+                              <td className="px-3 py-2">
+                                <span
+                                  className={
+                                    entry.kind === 'charge'
+                                      ? 'text-red-300'
+                                      : entry.kind === 'write_off'
+                                        ? 'text-amber-300'
+                                        : 'text-green-300'
+                                  }
+                                >
+                                  {entry.kind === 'payment'
+                                    ? t('clients.due_payment')
+                                    : entry.kind === 'write_off'
+                                      ? t('clients.due_write_off')
+                                      : t('clients.due_charge')}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2 text-gray-400 break-words">{entry.note || '—'}</td>
+                              <td className={`px-3 py-2 font-semibold tabular-nums whitespace-nowrap ${entry.kind === 'charge' ? 'text-red-300' : entry.kind === 'write_off' ? 'text-amber-300' : 'text-green-300'}`}>
+                                {entry.kind === 'charge' ? '+' : '−'} {formatMoneyShared(entry.amount, i18n.language)}
+                              </td>
+                              <td className="px-3 py-2 text-white font-semibold tabular-nums whitespace-nowrap">
+                                {formatMoneyShared(entry.balanceAfter, i18n.language)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {/* Phone: the same ledger as stacked rows, so no column is cut off. */}
+                  {ledgerRows.length > 0 && (
+                    <div className="sm:hidden rounded-[var(--ds-radius-sm)] border border-[var(--ds-border)] divide-y divide-[var(--ds-border)]">
+                      {ledgerRows.map((entry) => (
+                        <div key={`m-${entry.id}`} className="px-3 py-2 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-[11px] text-gray-400">{formatStamp(entry.created_at, i18n.language)}</p>
+                            <p className="text-xs text-gray-200 break-words">
+                              <span className={entry.kind === 'charge' ? 'text-red-300' : entry.kind === 'write_off' ? 'text-amber-300' : 'text-green-300'}>
+                                {entry.kind === 'payment'
+                                  ? t('clients.due_payment')
+                                  : entry.kind === 'write_off'
+                                    ? t('clients.due_write_off')
+                                    : t('clients.due_charge')}
+                              </span>
+                              {entry.note ? ` — ${entry.note}` : ''}
+                            </p>
+                          </div>
+                          <div className="text-end shrink-0">
+                            <p className={`text-xs font-semibold tabular-nums ${entry.kind === 'charge' ? 'text-red-300' : entry.kind === 'write_off' ? 'text-amber-300' : 'text-green-300'}`}>
+                              {entry.kind === 'charge' ? '+' : '−'} {formatMoneyShared(entry.amount, i18n.language)}
+                            </p>
+                            <p className="text-[11px] text-gray-400 tabular-nums">
+                              {t('clients.ledger_balance')}: {formatMoneyShared(entry.balanceAfter, i18n.language)}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 

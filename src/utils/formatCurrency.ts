@@ -156,6 +156,130 @@ export const formatDayLong = (iso: string, language?: string): string =>
     timeZone: 'UTC',
   }).format(utcDate(iso))
 
+// ============================================
+// Clocks: one rule for the whole app
+// ============================================
+// 12-hour everywhere, with ص/م in Arabic and AM/PM in English, Latin digits in
+// both. Staff read 24-hour times wrong ("14:30" looks like 4:30 to them), so no
+// screen prints a raw "HH:MM" any more.
+//
+// The database stores Cairo wall-clock times without a zone (transactions.date /
+// transactions.time, bookings.booking_time, client_dues.created_at). A naive
+// value is therefore read literally, not converted: converting it would shift it
+// by the browser's offset. Only an instant that carries a zone (a Date, or an ISO
+// string with Z / +hh:mm) is converted to Cairo time.
+
+const clockSuffix = (hours24: number, language?: string): string =>
+  hours24 >= 12 ? (language === 'ar' ? 'م' : 'PM') : (language === 'ar' ? 'ص' : 'AM')
+
+const clockFromParts = (hours24: number, minute: number, second?: number, language?: string): string => {
+  const h12 = hours24 % 12 || 12
+  const mm = String(minute).padStart(2, '0')
+  const ss = typeof second === 'number' ? `:${String(second).padStart(2, '0')}` : ''
+  return `${h12}:${mm}${ss} ${clockSuffix(hours24, language)}`
+}
+
+/** Wall-clock parts of an instant, in Cairo time, as plain numbers. */
+const cairoClockParts = (date: Date): { h: number; m: number; s: number } => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZone: 'Africa/Cairo',
+  }).formatToParts(date)
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0)
+  return { h: get('hour') % 24, m: get('minute'), s: get('second') }
+}
+
+const hasZone = (text: string): boolean => /[zZ]$|[+-]\d{2}:?\d{2}$/.test(text)
+
+/** A naive timestamp read as wall clock: "2026-12-29T14:30:00" -> 14:30, untouched. */
+const naiveClockParts = (text: string): { h: number; m: number; s: number } | null => {
+  const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(text)
+  if (!match) return null
+  return { h: Number(match[2]) % 24, m: Number(match[3]), s: Number(match[4] ?? 0) }
+}
+
+/**
+ * "3:05 م" / "3:05 PM". Accepts a bare clock ("14:30" or "14:30:00"), a naive
+ * timestamp (read as wall clock), a Date, or a zoned ISO string (read in Cairo
+ * time). Anything unparseable comes back untouched.
+ */
+export const formatClock = (
+  value: string | number | Date | null | undefined,
+  language?: string,
+  opts: { seconds?: boolean } = {},
+): string => {
+  if (value === null || value === undefined || value === '') return ''
+  const seconds = opts.seconds
+
+  if (typeof value === 'number') {
+    return clockFromParts(((Math.round(value) % 24) + 24) % 24, 0, seconds ? 0 : undefined, language)
+  }
+
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return ''
+    const { h, m, s } = cairoClockParts(value)
+    return clockFromParts(h, m, seconds ? s : undefined, language)
+  }
+
+  const text = String(value).trim()
+
+  const bare = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text)
+  if (bare) {
+    const hours = Number(bare[1])
+    if (!Number.isFinite(hours) || hours > 23) return text
+    return clockFromParts(hours, Number(bare[2]), seconds ? Number(bare[3] ?? 0) : undefined, language)
+  }
+
+  if (!hasZone(text)) {
+    const naive = naiveClockParts(text)
+    if (naive) return clockFromParts(naive.h, naive.m, seconds ? naive.s : undefined, language)
+  }
+
+  const parsed = new Date(text)
+  if (Number.isNaN(parsed.getTime())) return text
+  const { h, m, s } = cairoClockParts(parsed)
+  return clockFromParts(h, m, seconds ? s : undefined, language)
+}
+
+/** "29 ديسمبر 2026، 3:05 م" — a dated row in a ledger or a log. */
+export const formatStamp = (value: string | Date | null | undefined, language?: string): string => {
+  if (!value) return ''
+  const text = value instanceof Date ? null : String(value).trim()
+
+  // A naive timestamp is Cairo wall clock: format its date part as written.
+  if (text && !hasZone(text)) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})[T ]/.exec(text)
+    if (match) {
+      const day = new Intl.DateTimeFormat(localeForLanguage(language), {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(utcDate(`${match[1]}-${match[2]}-${match[3]}`))
+      const clock = formatClock(text, language)
+      return language === 'ar' ? `${day}، ${clock}` : `${day}, ${clock}`
+    }
+  }
+
+  const date = value instanceof Date ? value : new Date(String(value))
+  if (Number.isNaN(date.getTime())) return String(value)
+  const day = new Intl.DateTimeFormat(localeForLanguage(language), {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Africa/Cairo',
+  }).format(date)
+  const clock = formatClock(date, language)
+  return language === 'ar' ? `${day}، ${clock}` : `${day}, ${clock}`
+}
+
+/** A single hour as a clock label: 15 -> "3 م" / "3 PM". */
+export const formatHour = (hour: number, language?: string): string =>
+  clockFromParts(((Math.round(hour) % 24) + 24) % 24, 0, undefined, language)
+
 /** Short weekday for a 0-6 index, Sunday = 0. */
 export const formatWeekdayShort = (dow: number, language?: string): string => {
   const base = Date.UTC(2024, 0, 7) // a Sunday

@@ -4,6 +4,7 @@ import { GlassCard } from '../components/ui/GlassCard'
 import { Modal } from '../components/ui/Modal'
 import { Badge } from '../components/ui/Badge'
 import { useBarbers } from '../db/hooks/useBarbers'
+import { formatClock } from '../utils/formatCurrency'
 import { useTransactions } from '../db/hooks/useTransactions'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase, Barber } from '../db/supabase'
@@ -76,25 +77,10 @@ const formatArabicDate = (date: string): string => {
   }
 }
 
-const formatArabicTime = (time: string): string => {
-  const parts = (time || '').split(':')
-  if (parts.length < 2) return time || ''
-  let hours = parseInt(parts[0], 10)
-  if (isNaN(hours)) return time
-  const suffix = hours >= 12 ? 'مساءً' : 'صباحاً'
-  hours = hours % 12 || 12
-  return `${String(hours).padStart(2, '0')}:${parts[1]} ${suffix}`
-}
 
-const formatHours = (h?: string | null): string => {
-  if (!h) return '—'
-  const parts = h.split(':')
-  let hours = parseInt(parts[0], 10)
-  if (isNaN(hours)) return h
-  const suffix = hours >= 12 ? 'مساءً' : 'صباحاً'
-  hours = hours % 12 || 12
-  return `${String(hours).padStart(2, '0')}:${parts[1]} ${suffix}`
-}
+
+const formatHours = (h: string | null | undefined, language?: string): string =>
+  h ? formatClock(h, language) : '—'
 
 const workingDaysLabel = (daysOff?: number[] | null): string => {
   if (!Array.isArray(daysOff) || daysOff.length === 0) return 'كل الأيام'
@@ -110,7 +96,7 @@ const daysAgo = (n: number): string => {
 }
 
 export const Barbers: React.FC = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { clinicId } = useAuth()
   const queryClient = useQueryClient()
   const { barbers, addBarber, updateBarber, deleteBarber } = useBarbers()
@@ -635,7 +621,7 @@ export const Barbers: React.FC = () => {
                 <div className="min-w-0">
                   <p className="text-xs text-gray-400">ساعات العمل</p>
                   <p className="text-white font-bold">
-                    {formatHours(selectedBarber.working_hours_start)} — {formatHours(selectedBarber.working_hours_end)}
+                    {formatHours(selectedBarber.working_hours_start, i18n.language)} — {formatHours(selectedBarber.working_hours_end, i18n.language)}
                   </p>
                 </div>
               </div>
@@ -735,7 +721,7 @@ export const Barbers: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-2 text-sm text-gray-300">
                         <Clock size={14} className="text-pink-400" />
-                        <span>{b.booking_time ? formatArabicTime(String(b.booking_time).split('T')[1]?.slice(0, 5) || String(b.booking_time).slice(11, 16) || '') : '—'}</span>
+                        <span>{b.booking_time ? formatClock(b.booking_time, i18n.language) : '—'}</span>
                         <span className="text-gray-500">|</span>
                         <span className="text-gray-300 truncate max-w-[140px]">{b.service_type || '—'}</span>
                       </div>
@@ -792,7 +778,7 @@ export const Barbers: React.FC = () => {
                           <Calendar size={16} className="text-pink-400 shrink-0" />
                           <span className="text-white font-semibold">{formatArabicDate(trx.date)}</span>
                           <span className="text-gray-500 text-sm">•</span>
-                          <span className="text-gray-300 text-sm">{formatArabicTime(trx.time || '')}</span>
+                          <span className="text-gray-300 text-sm">{formatClock(trx.time, i18n.language)}</span>
                         </div>
                         <div className="flex items-center gap-1 text-gray-300 text-sm">
                           <CreditCard size={14} className="text-pink-400" />

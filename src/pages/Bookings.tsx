@@ -8,6 +8,7 @@ import { useSettings } from '../db/hooks/useSettings'
 import { useWaitingList } from '../db/hooks/useWaitingList'
 import { Booking, Client } from '../db/supabase'
 import { getEgyptDateString } from '../utils/egyptTime'
+import { formatHour } from '../utils/formatCurrency'
 import {
   buildBookingTime,
   bookingDateOf,
@@ -550,7 +551,7 @@ export const Bookings: React.FC = () => {
             title={t('bookings.set_hours')}
           >
             <Clock size={18} />
-            <span className="whitespace-nowrap">{workingHours.start}:00 - {workingHours.end}:00</span>
+            <span className="whitespace-nowrap">{formatHour(workingHours.start, i18n.language)} - {formatHour(workingHours.end, i18n.language)}</span>
           </motion.button>
           <motion.button
             onClick={() => {
@@ -1054,7 +1055,7 @@ export const Bookings: React.FC = () => {
                   >
                     {Array.from({ length: 24 }, (_, i) => (
                       <option key={i} value={i}>
-                        {String(i).padStart(2, '0')}:00
+                        {formatHour(i, i18n.language)}
                       </option>
                     ))}
                   </select>
@@ -1076,7 +1077,7 @@ export const Bookings: React.FC = () => {
                   >
                     {Array.from({ length: 24 }, (_, i) => (
                       <option key={i} value={i}>
-                        {String(i).padStart(2, '0')}:00
+                        {formatHour(i, i18n.language)}
                       </option>
                     ))}
                   </select>
@@ -1098,7 +1099,7 @@ export const Bookings: React.FC = () => {
                       end: workingHours.end,
                     }).catch(() => {})
                     toast.success(
-                      t('bookings.hours_saved', { from: `${String(workingHours.start).padStart(2, '0')}:00`, to: `${String(workingHours.end).padStart(2, '0')}:00` })
+                      t('bookings.hours_saved', { from: formatHour(workingHours.start, i18n.language), to: formatHour(workingHours.end, i18n.language) })
                     )
                     setShowWorkingHoursModal(false)
                   }}

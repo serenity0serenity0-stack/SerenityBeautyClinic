@@ -6,6 +6,7 @@ import { usePortalBookings } from '@/hooks/usePortalBookings'
 import { ArrowRight, X, CheckCircle, Clock, User, Calendar } from 'lucide-react'
 import { PortalBottomNav } from './PortalBottomNav'
 import toast from 'react-hot-toast'
+import { formatClock } from '../../utils/formatCurrency'
 
 type TabType = 'new' | 'existing'
 type Language = 'ar' | 'en'
@@ -614,7 +615,7 @@ export function PortalBookings() {
                           </div>
                           <div className="flex items-center gap-2">
                             <Clock size={16} />
-                            {booking.booking_time}
+                            {formatClock(booking.booking_time, lang)}
                           </div>
                           {barberInfo && (
                             <div className="flex items-center gap-2">
