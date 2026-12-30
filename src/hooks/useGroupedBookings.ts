@@ -9,6 +9,11 @@ export interface GroupedDay {
 
 export type BookingTab = 'today' | 'upcoming' | 'previous'
 
+/** How far the list reaches from today, in days. 'all' means no ceiling. */
+export type BookingPeriod = 'all' | '30' | '90'
+
+export const PERIOD_DAYS: Record<Exclude<BookingPeriod, 'all'>, number> = { '30': 30, '90': 90 }
+
 export interface GroupedBookingsResult {
   days: GroupedDay[]
   totalCount: number
@@ -16,7 +21,7 @@ export interface GroupedBookingsResult {
   counts: Record<BookingTab, number>
 }
 
-/** How far ahead the "upcoming" tab looks. */
+/** The shortest window the period control offers. */
 export const UPCOMING_HORIZON_DAYS = 30
 
 /** Cairo date string N days from today. */
@@ -27,7 +32,8 @@ const plusDays = (n: number): string => {
 }
 
 /**
- * A booking still to come: not cancelled, inside the horizon, not already past today.
+ * A booking still to come: not cancelled, and not already past today. No ceiling: the
+ * period control decides how far the list reaches, not this rule.
  * A completed appointment keeps its place: مكتمل means confirmed and coming, so it must
  * stay visible (and editable) on its own day until the day arrives.
  */
@@ -35,7 +41,7 @@ export const isUpcomingBooking = (b: any, today: string, nowMinutes: number): bo
   const d = bookingDateOf(b.booking_time)
   if (!d) return false
   if (b.status === 'cancelled') return false
-  if (d < today || d > plusDays(UPCOMING_HORIZON_DAYS)) return false
+  if (d < today) return false
   if (d === today && bookingMinutesOf(b.booking_time) < nowMinutes) return false
   return true
 }
@@ -53,12 +59,27 @@ export const useGroupedBookings = (
   statusFilter: string,
   staffFilter: string,
   serviceFilter: string,
-  selectedDate: string | null
+  selectedDate: string | null,
+  period: BookingPeriod = 'all'
 ): GroupedBookingsResult => {
   return useMemo(() => {
     const today = getEgyptDateString()
     const nowMinutes = timeToMinutes(getEgyptTimeString())
     const q = search.trim().toLowerCase()
+    // A search is a deliberate exception to the period: a name or a phone number must
+    // reach every loaded booking, even one months outside the chosen window.
+    const searchActive = q.length > 0
+    const periodDays = period === 'all' ? null : PERIOD_DAYS[period]
+
+    /** Inside the chosen window, both directions. Always true while searching. */
+    const withinPeriod = (b: any): boolean => {
+      if (periodDays === null || searchActive) return true
+      const d = bookingDateOf(b.booking_time)
+      if (!d) return false
+      if (d > today) return d <= plusDays(periodDays)
+      if (d < today) return d >= plusDays(-periodDays)
+      return true
+    }
 
     const matchesFilters = (b: any) => {
       if (q) {
@@ -77,6 +98,7 @@ export const useGroupedBookings = (
 
     const inTab = (b: any, which: BookingTab): boolean => {
       const d = bookingDateOf(b.booking_time)
+      if (!withinPeriod(b)) return false
       if (which === 'today') return d === today
       if (which === 'upcoming') return isUpcomingBooking(b, today, nowMinutes)
       return d !== '' && d < today
@@ -120,5 +142,5 @@ export const useGroupedBookings = (
     }
 
     return { days, totalCount: filtered.length, statusCounts, counts }
-  }, [bookings, tab, search, statusFilter, staffFilter, serviceFilter, selectedDate])
+  }, [bookings, tab, search, statusFilter, staffFilter, serviceFilter, selectedDate, period])
 }

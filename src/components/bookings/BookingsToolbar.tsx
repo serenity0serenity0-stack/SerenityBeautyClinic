@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Search, ChevronDown, ChevronUp, SlidersHorizontal, X } from 'lucide-react'
+import type { BookingPeriod } from '../../hooks/useGroupedBookings'
 
 export interface ActiveFilter {
   key: string
@@ -22,6 +23,8 @@ export interface BookingsToolbarProps {
   serviceOptions: string[]
   sortOrder: 'asc' | 'desc'
   onSortOrderChange: (v: 'asc' | 'desc') => void
+  period: BookingPeriod
+  onPeriodChange: (v: BookingPeriod) => void
   onExpandAll: () => void
   onCollapseAll: () => void
   lang: 'ar' | 'en'
@@ -37,6 +40,7 @@ export const BookingsToolbar: React.FC<BookingsToolbarProps> = (props) => {
   const { search, onSearchChange, statusFilter, onStatusFilterChange,
     staffFilter, onStaffFilterChange, serviceFilter, onServiceFilterChange,
     statusOptions, staffOptions, serviceOptions, sortOrder, onSortOrderChange,
+    period, onPeriodChange,
     onExpandAll, onCollapseAll, lang, totalCount, dayCount, statusCounts,
     activeFilters, onClearAll } = props
   // On a phone the four selects used to stack above the first booking, so they
@@ -72,6 +76,16 @@ export const BookingsToolbar: React.FC<BookingsToolbarProps> = (props) => {
         </button>
 
         <div className={`${filtersOpen ? 'flex' : 'hidden'} sm:flex flex-wrap items-center gap-2 w-full sm:w-auto`}>
+          <select
+            value={period}
+            onChange={(e) => onPeriodChange(e.target.value as BookingPeriod)}
+            className={selectClass}
+            aria-label={t('bookings.period', 'الفترة')}
+          >
+            <option value="all">{t('bookings.period_all', 'كل الفترات')}</option>
+            <option value="30">{t('bookings.period_30', 'خلال 30 يوم')}</option>
+            <option value="90">{t('bookings.period_90', 'خلال 3 شهور')}</option>
+          </select>
           <select value={statusFilter} onChange={(e) => onStatusFilterChange(e.target.value)} className={selectClass}>
             <option value="all">{lang === 'ar' ? 'جميع الحالات' : 'All statuses'}</option>
             {statusOptions.map((s) => (

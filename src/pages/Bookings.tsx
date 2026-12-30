@@ -2,7 +2,7 @@ import React, { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBookings, translateBookingError } from '../db/hooks/useBookings'
 import { useClients } from '../db/hooks/useClients'
-import { useGroupedBookings, UPCOMING_HORIZON_DAYS } from '../hooks/useGroupedBookings'
+import { useGroupedBookings, type BookingPeriod } from '../hooks/useGroupedBookings'
 import { useBarbers } from '../db/hooks/useBarbers'
 import { useSettings } from '../db/hooks/useSettings'
 import { useWaitingList } from '../db/hooks/useWaitingList'
@@ -73,6 +73,7 @@ export const Bookings: React.FC = () => {
   const [staffFilter, setStaffFilter] = React.useState('all')
   const [serviceFilter, setServiceFilter] = React.useState('all')
   const [sortOrder, setSortOrder] = React.useState<'asc' | 'desc'>('asc')
+  const [period, setPeriod] = React.useState<BookingPeriod>('all')
   const [selectedDate, setSelectedDate] = React.useState<string | null>(null)
   const [openBookingId, setOpenBookingId] = React.useState<string | null>(null)
   const [expandedDays, setExpandedDays] = React.useState<Set<string>>(new Set())
@@ -477,6 +478,7 @@ export const Bookings: React.FC = () => {
     setStaffFilter('all')
     setServiceFilter('all')
     setSelectedDate(null)
+    setPeriod('all')
   }
 
   const activeFilters: ActiveFilter[] = []
@@ -485,12 +487,17 @@ export const Bookings: React.FC = () => {
   if (staffFilter !== 'all') activeFilters.push({ key: 'staff', label: staffFilter, onClear: () => setStaffFilter('all') })
   if (serviceFilter !== 'all') activeFilters.push({ key: 'service', label: serviceFilter, onClear: () => setServiceFilter('all') })
   if (selectedDate) activeFilters.push({ key: 'day', label: selectedDate, onClear: () => setSelectedDate(null) })
+  if (period !== 'all') activeFilters.push({
+    key: 'period',
+    label: t(period === '30' ? 'bookings.period_30' : 'bookings.period_90', period === '30' ? 'خلال 30 يوم' : 'خلال 3 شهور'),
+    onClear: () => setPeriod('all'),
+  })
 
   const statusOptions = Array.from(new Set((bookings || []).map((b: any) => b.status).filter(Boolean)))
   const staffOptions = Array.from(new Set((bookings || []).map((b: any) => b.barber_name || b.barber_id).filter(Boolean)))
   const serviceOptions = Array.from(new Set((bookings || []).map((b: any) => b.service_type || b.service_name).filter(Boolean)))
 
-  const grouped = useGroupedBookings(bookings, tab, search, statusFilter, staffFilter, serviceFilter, selectedDate)
+  const grouped = useGroupedBookings(bookings, tab, search, statusFilter, staffFilter, serviceFilter, selectedDate, period)
   const days = sortOrder === 'desc' ? [...grouped.days].reverse() : grouped.days
 
   React.useEffect(() => {
@@ -574,6 +581,8 @@ export const Bookings: React.FC = () => {
         serviceOptions={serviceOptions}
         sortOrder={sortOrder}
         onSortOrderChange={setSortOrder}
+        period={period}
+        onPeriodChange={setPeriod}
         onExpandAll={() => setExpandedDays(new Set(days.map((d) => d.date)))}
         onCollapseAll={() => setExpandedDays(new Set())}
         lang={i18n.language === 'ar' ? 'ar' : 'en'}
@@ -583,6 +592,14 @@ export const Bookings: React.FC = () => {
         activeFilters={activeFilters}
         onClearAll={clearAllFilters}
       />
+
+      {/* The period is deliberately skipped while searching, and the screen has to say so,
+          otherwise a result from outside the window contradicts the filter above it. */}
+      {search.trim() && period !== 'all' && (
+        <p className="mb-3 text-xs text-amber-300/90">
+          {t('bookings.search_ignores_period', 'البحث بيشوف كل الحجوزات، حتى اللي خارج الفترة المختارة')}
+        </p>
+      )}
 
       <DateJumpStrip
         days={days}
@@ -608,7 +625,7 @@ export const Bookings: React.FC = () => {
               : tab === 'today'
               ? t('bookings.empty_today')
               : tab === 'upcoming'
-              ? t('bookings.empty_upcoming', { days: UPCOMING_HORIZON_DAYS })
+              ? t('bookings.empty_upcoming', 'لا توجد حجوزات قادمة')
               : t('bookings.empty_previous')}
           </p>
           {activeFilters.length > 0 && (
