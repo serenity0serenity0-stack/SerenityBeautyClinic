@@ -42,6 +42,11 @@ const emptyForm: ServiceForm = {
   active: true,
 }
 
+// services.unit_label is varchar(60) in the database (see FIX_UNIT_LABEL_LENGTH.sql).
+// Checking it here keeps a long Arabic unit name from reaching Postgres, where it
+// comes back as a bare "value too long for type character varying".
+const UNIT_LABEL_MAX = 60
+
 const categorySuggestions = ['hair', 'skincare', 'body', 'nails', 'makeup', 'packages', 'pulses', 'sessions', 'custom']
 
 export const Services: React.FC = () => {
@@ -136,6 +141,10 @@ export const Services: React.FC = () => {
         toast.error(t('services.err_package'))
         return
       }
+      if (f.unitLabel.trim().length > UNIT_LABEL_MAX) {
+        toast.error(t('services.err_unit_long', { max: UNIT_LABEL_MAX }))
+        return
+      }
     }
 
     const payload = {
@@ -181,6 +190,10 @@ export const Services: React.FC = () => {
     }
     if (variantForm.serviceType === 'package' && (!variantForm.unitLabel || variantForm.packageQuantity <= 0)) {
       toast.error(t('services.err_package'))
+      return
+    }
+    if (variantForm.serviceType === 'package' && variantForm.unitLabel.trim().length > UNIT_LABEL_MAX) {
+      toast.error(t('services.err_unit_long', { max: UNIT_LABEL_MAX }))
       return
     }
 
@@ -239,6 +252,10 @@ export const Services: React.FC = () => {
     }
     if (editVariantForm.serviceType === 'package' && (!editVariantForm.unitLabel || editVariantForm.packageQuantity <= 0)) {
       toast.error(t('services.err_package'))
+      return
+    }
+    if (editVariantForm.serviceType === 'package' && editVariantForm.unitLabel.trim().length > UNIT_LABEL_MAX) {
+      toast.error(t('services.err_unit_long', { max: UNIT_LABEL_MAX }))
       return
     }
 
@@ -722,6 +739,7 @@ export const Services: React.FC = () => {
                   <input
                     type="text"
                     placeholder={t('services.unit_ph')}
+                    maxLength={UNIT_LABEL_MAX}
                     value={serviceForm.unitLabel}
                     onChange={(e) => setServiceForm({ ...serviceForm, unitLabel: e.target.value })}
                     className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
@@ -899,6 +917,7 @@ export const Services: React.FC = () => {
                   <input
                     type="text"
                     placeholder={t('services.unit_ph')}
+                    maxLength={UNIT_LABEL_MAX}
                     value={variantForm.unitLabel}
                     onChange={(e) => setVariantForm({ ...variantForm, unitLabel: e.target.value })}
                     className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
@@ -1081,6 +1100,7 @@ export const Services: React.FC = () => {
                   <input
                     type="text"
                     placeholder={t('services.unit_ph')}
+                    maxLength={UNIT_LABEL_MAX}
                     value={editVariantForm.unitLabel}
                     onChange={(e) => setEditVariantForm({ ...editVariantForm, unitLabel: e.target.value })}
                     className="w-full px-4 py-2 bg-[var(--ds-surface-raised)] border border-[var(--ds-border-strong)] rounded-[var(--ds-radius-sm)] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"

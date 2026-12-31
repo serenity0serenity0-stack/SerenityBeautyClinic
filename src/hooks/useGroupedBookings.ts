@@ -32,15 +32,19 @@ const plusDays = (n: number): string => {
 }
 
 /**
- * A booking still to come: not cancelled, and not already past today. No ceiling: the
- * period control decides how far the list reaches, not this rule.
- * A completed appointment keeps its place: مكتمل means confirmed and coming, so it must
- * stay visible (and editable) on its own day until the day arrives.
+ * A booking that belongs on its own day in the today / upcoming list: the day has not
+ * passed yet. No ceiling: the period control decides how far the list reaches, not this rule.
+ *
+ * Status is not a reason to hide a row here. A completed appointment keeps its place
+ * (مكتمل means confirmed and coming), and so does a cancelled one: its row is the only
+ * place the desk can read why it was cancelled and put it back with رجّع الحجز. Filtering
+ * cancelled out made a cancelled appointment unreachable from the day view, so the restore
+ * action could never be pressed. The status filter and the status badge still tell the
+ * two apart; the day itself stays complete.
  */
 export const isUpcomingBooking = (b: any, today: string, nowMinutes: number): boolean => {
   const d = bookingDateOf(b.booking_time)
   if (!d) return false
-  if (b.status === 'cancelled') return false
   if (d < today) return false
   if (d === today && bookingMinutesOf(b.booking_time) < nowMinutes) return false
   return true

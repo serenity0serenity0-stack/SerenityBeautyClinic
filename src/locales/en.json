@@ -470,6 +470,7 @@
     "err_price": "Enter the price",
     "err_duration": "Enter a valid duration (5 minutes minimum)",
     "err_package": "Enter the package unit and unit count (example: 1000 pulses)",
+    "err_unit_long": "Unit name is longer than {{max}} characters, shorten it",
     "err_variant": "Fill in the variant name and price",
     "err_pick_service": "Pick a service first",
     "err_data": "Bad data",
